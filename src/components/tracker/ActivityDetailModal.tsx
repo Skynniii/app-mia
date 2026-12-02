@@ -19,6 +19,7 @@ import { SessionDetailModal } from '../timer/SessionDetailModal';
 import type { Activity, TimeSession, Task, TaskList, ViewType } from '../../types';
 import { setPendingTimerTask } from '../../shared/pendingTimerTask';
 import { BackButton, DETAIL_HEADER_TOP } from '../ui/DetailScreen';
+import { ActivityIcon } from '../ui/ActivityIcon';
 
 interface Props {
   activity: Activity;
@@ -32,10 +33,10 @@ interface Props {
   onNavigate: (v: ViewType) => void;
 }
 
-type Tab = 'resumen' | 'tareas' | 'estadisticas' | 'registros';
+type Tab = 'principal' | 'tareas' | 'estadisticas' | 'registros';
 
 const TABS: { key: Tab; label: string }[] = [
-  { key: 'resumen', label: 'Resumen' },
+  { key: 'principal', label: 'Principal' },
   { key: 'tareas', label: 'Tareas' },
   { key: 'estadisticas', label: 'Estadísticas' },
   { key: 'registros', label: 'Registros' },
@@ -48,7 +49,7 @@ export function ActivityDetailModal({ activity, sessions, tasks, lists, onBack, 
   const uid = user?.uid ?? null;
   const sessionsColl = useFirestoreCollection<TimeSession>(uid, 'timeSessions');
   const tasksColl = useFirestoreCollection<Task>(uid, 'tasks');
-  const [tab, setTab] = useState<Tab>('resumen');
+  const [tab, setTab] = useState<Tab>('principal');
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
@@ -150,7 +151,7 @@ export function ActivityDetailModal({ activity, sessions, tasks, lists, onBack, 
       <div className="flex items-center gap-3 px-4 pb-3 shrink-0" style={{ paddingTop: DETAIL_HEADER_TOP }}>
         <BackButton onClick={onBack} />
         <div className="flex items-center gap-2 flex-1 min-w-0">
-          <span className="w-3.5 h-3.5 rounded-full shrink-0" style={{ background: activity.color }} />
+          <ActivityIcon icon={activity.icon} color={activity.color} size={22} className="shrink-0" />
           <h1 className="text-[20px] font-bold text-[#333] m-0 truncate">{activity.name}</h1>
         </div>
         <button
@@ -192,9 +193,16 @@ export function ActivityDetailModal({ activity, sessions, tasks, lists, onBack, 
             transition={{ duration: 0.2 }}
             className="flex flex-col gap-4 mt-3"
           >
-            {/* ===== RESUMEN ===== */}
-            {tab === 'resumen' && (
+            {/* ===== PRINCIPAL ===== */}
+            {tab === 'principal' && (
               <>
+                {/* Meta de la actividad */}
+                <ActivityGoalCard
+                  activity={activity}
+                  sessions={sessions}
+                  onSaveGoal={(goal) => onUpdateActivity(activity.id, { goal: goal ?? deleteField() } as Partial<Activity>)}
+                />
+
                 {/* Stats en lista */}
                 <div className="bg-white rounded-[16px] shadow-[6px_6px_12px_#e6e6e6,-6px_-6px_12px_#ffffff] overflow-hidden">
                   {[
@@ -211,13 +219,6 @@ export function ActivityDetailModal({ activity, sessions, tasks, lists, onBack, 
                     </div>
                   ))}
                 </div>
-
-                {/* Meta de la actividad */}
-                <ActivityGoalCard
-                  activity={activity}
-                  sessions={sessions}
-                  onSaveGoal={(goal) => onUpdateActivity(activity.id, { goal: goal ?? deleteField() } as Partial<Activity>)}
-                />
 
                 {/* Consistencia */}
                 <ConsistencyGraph sessions={sessions} activity={activity} />
@@ -361,7 +362,7 @@ export function ActivityDetailModal({ activity, sessions, tasks, lists, onBack, 
                                 onClick={() => setSelectedSessionId(s.id)}
                                 className={`flex items-center gap-3 px-4 py-3.5 cursor-pointer ${i > 0 ? 'border-t border-[#f2f2f2]' : ''}`}
                               >
-                                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: activity.color }} />
+                                <ActivityIcon icon={activity.icon} color={activity.color} size={18} className="shrink-0" />
                                 <div className="flex-1 min-w-0">
                                   <p className="text-[15px] font-medium text-[#333] truncate m-0">{s.description || 'Sin descripción'}</p>
                                   <p className="text-[12px] text-[#999] m-0 mt-0.5">{formatClock(s.startTime, settings.timeFormat)} – {formatClock(s.endTime, settings.timeFormat)}</p>

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { Activity, TimeSession } from '../../types';
 import { isoToDateKey } from '../../hooks/useTimeTracker';
 import { hexToRgba } from './trackerUtils';
+import { ActivityIcon } from '../ui/ActivityIcon';
 
 interface Props {
   /** Sesiones de la semana seleccionada. */
@@ -21,7 +22,8 @@ const GHOST_ACTIVITY: Activity = { id: '__no_activity__', name: 'Sin actividad',
 /**
  * Cuadrícula de la semana: una fila por actividad y una columna por día
  * (LUN…DOM, con el número del día encima). Cada cuadro se colorea según el
- * tiempo registrado ese día en esa actividad.
+ * tiempo registrado ese día en esa actividad. La fila se identifica con el
+ * ícono de la actividad, así los cuadros ocupan todo el ancho.
  */
 export function WeekActivityHeatmap({ sessions, activities, weekStart }: Props) {
   const days = useMemo(
@@ -55,16 +57,14 @@ export function WeekActivityHeatmap({ sessions, activities, weekStart }: Props) 
   if (rows.length === 0) return null;
 
   return (
-    <div className="bg-white p-4 rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff]">
-      <p className="eyebrow m-0 mb-3">Semana</p>
-
-      <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col">
+      <div className="flex flex-col gap-2">
         {/* Cabecera: número del día y sus iniciales */}
-        <div className="flex items-end gap-1.5">
-          <span className="w-[78px] shrink-0" />
+        <div className="flex items-end gap-2">
+          <span className="w-[22px] shrink-0" />
           {days.map((d, i) => (
             <div key={d.dateKey} className="flex-1 flex flex-col items-center gap-0.5">
-              <span className="text-[11px] font-bold text-[#333] tabular-nums leading-none">{d.number}</span>
+              <span className="text-[12px] font-bold text-[#333] tabular-nums leading-none">{d.number}</span>
               <span className="text-[9px] font-semibold text-[#a0a0a0] leading-none">{DAY_LETTERS[i]}</span>
             </div>
           ))}
@@ -72,10 +72,12 @@ export function WeekActivityHeatmap({ sessions, activities, weekStart }: Props) 
 
         {/* Una fila por actividad */}
         {rows.map((row) => (
-          <div key={row.activity.id} className="flex items-center gap-1.5">
-            <span className="w-[78px] shrink-0 flex items-center gap-1 min-w-0 pr-1">
-              <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: row.activity.color }} />
-              <span className="text-[11px] font-medium text-[#555] truncate">{row.activity.name}</span>
+          <div key={row.activity.id} className="flex items-center gap-2">
+            <span
+              className="w-[22px] shrink-0 flex items-center justify-center"
+              title={row.activity.name}
+            >
+              <ActivityIcon icon={row.activity.icon} color={row.activity.color} size={18} />
             </span>
             {days.map((d) => {
               const total = row.totals[d.dateKey] ?? 0;
@@ -85,7 +87,7 @@ export function WeekActivityHeatmap({ sessions, activities, weekStart }: Props) 
               return (
                 <div
                   key={d.dateKey}
-                  className="flex-1 h-[26px] rounded-[7px]"
+                  className="flex-1 h-[34px] rounded-[9px]"
                   style={{ background: level === -1 ? EMPTY_CELL : hexToRgba(row.activity.color, LEVEL_ALPHAS[level]) }}
                   title={`${row.activity.name} · ${d.number}: ${total > 0 ? Math.round(total / 60) + 'm' : 'sin registro'}`}
                 />

@@ -3,6 +3,7 @@ import { formatElapsed, type RunningTimer, type TrackerDraft } from '../../hooks
 import type { TimerMode } from '../../hooks/useCountdownTimer';
 import { ActivityPicker } from './ActivityPicker';
 import { TimerModeSelector } from './TimerModeSelector';
+import { ActivityIcon } from '../ui/ActivityIcon';
 import type { Activity } from '../../types';
 
 export interface CountdownApi {
@@ -144,7 +145,7 @@ export function ActiveTimerCard(props: ActiveTimerCardProps) {
             onClick={() => setPickerOpen(true)}
             className="self-start flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#f7f6f9] shadow-[inset_2px_2px_5px_#e6e6e6,inset_-2px_-2px_5px_#ffffff] border-none cursor-pointer active:scale-95 transition-transform"
           >
-            <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: activity?.color ?? '#bbb' }} />
+            <ActivityIcon icon={activity?.icon} color={activity?.color ?? '#bbb'} size={16} className="shrink-0" />
             <span className="text-[13px] font-semibold text-[#555]">{activity?.name ?? 'Seleccionar'}</span>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#999" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
           </button>

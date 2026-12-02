@@ -66,6 +66,8 @@ export interface Activity {
   id: string;
   name: string;
   color: string;
+  /** Ícono del repertorio de ActivityIcon (sin valor: etiqueta por defecto). */
+  icon?: string;
   goal?: ActivityGoal;
   updatedAt?: string;
 }

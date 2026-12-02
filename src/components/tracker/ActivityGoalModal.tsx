@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { useBackHandler } from '../../hooks/useBackHandler';
 import { WheelPicker } from '../timer/CustomDurationModal';
 import { GOAL_PERIOD_LABELS } from './trackerUtils';
+import { ActivityIcon } from '../ui/ActivityIcon';
 import type { Activity, ActivityGoal } from '../../types';
 
 interface Props {
@@ -40,7 +41,7 @@ export function ActivityGoalModal({ activity, onClose, onSave, onRemove }: Props
         transition={{ duration: 0.2, ease: 'easeOut' }}
       >
         <div className="flex items-center gap-2">
-          <span className="w-3 h-3 rounded-full shrink-0" style={{ background: activity.color }} />
+          <ActivityIcon icon={activity.icon} color={activity.color} size={20} className="shrink-0" />
           <h2 className="text-[17px] font-bold text-[#333] m-0">Meta de la actividad</h2>
         </div>
 

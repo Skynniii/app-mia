@@ -2,6 +2,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { formatElapsed } from '../../hooks/useTimeTracker';
 import { formatDuration, type ActivityStats } from './trackerUtils';
 import { useDeviceCapability } from '../../context/DeviceCapabilityContext';
+import { ActivityIcon } from '../ui/ActivityIcon';
 
 interface Props {
   totalSeconds: number;
@@ -68,7 +69,7 @@ export function TrackerSummary({ totalSeconds, sessionCount, avgSeconds, activit
                 <motion.div key={s.activity.id} layout={cap.enableLayout} className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: s.activity.color }} />
+                      <ActivityIcon icon={s.activity.icon} color={s.activity.color} size={16} className="shrink-0" />
                       <span className="text-[13px] font-semibold text-[#555]">{s.activity.name}</span>
                     </div>
                     <span className="text-[13px] font-semibold text-[#777] tabular-nums">{formatElapsed(s.totalSeconds)}</span>

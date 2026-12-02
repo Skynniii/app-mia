@@ -187,9 +187,9 @@ export function useTimeTracker() {
     sessionsColl.update(id, cleaned as Partial<TimeSession>);
   }, [sessionsColl]);
 
-  const addActivity = useCallback((name: string, color: string): string => {
+  const addActivity = useCallback((name: string, color: string, icon?: string): string => {
     const id = `act-${Date.now()}`;
-    activitiesColl.set(id, { name: name.trim(), color });
+    activitiesColl.set(id, { name: name.trim(), color, icon });
     return id;
   }, [activitiesColl]);
 

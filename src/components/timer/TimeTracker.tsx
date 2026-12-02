@@ -13,6 +13,7 @@ import { completeTaskAdvances } from '../../shared/advances';
 import { subscribeFocusRequest } from '../../shared/focusRequest';
 import { sortListsForDisplay } from '../../utils/listOrder';
 import { SectionHeader } from '../ui/SectionHeader';
+import { ActivityIcon } from '../ui/ActivityIcon';
 import { TodaySummary } from './TodaySummary';
 import { FocusScreen } from './FocusScreen';
 import { TimerCompleteScreen } from './TimerCompleteScreen';
@@ -395,7 +396,7 @@ export function TimeTracker({ onMenuClick, onOpenAccount }: Props) {
             >
               {mode === 'rastreador' && (
                 <>
-                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: activity?.color ?? '#bbb' }} />
+                  <ActivityIcon icon={activity?.icon} color={activity?.color ?? '#bbb'} size={16} className="shrink-0" />
                   <span className="text-[14px] font-medium text-[#333] flex-1 truncate">{activity?.name ?? 'Sin actividad'}</span>
                   {tracker.isTicking && <span className="w-2 h-2 rounded-full bg-[#34c77b] animate-pulse shrink-0" />}
                   <span className="text-[15px] font-bold text-[#7f70ff] tabular-nums shrink-0">{formatElapsed(activeElapsed)}</span>

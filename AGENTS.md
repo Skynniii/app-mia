@@ -203,6 +203,25 @@ secrets. There are no `import.meta.env.*` reads anywhere in `src/`.
   principal el botón "+ Nuevo intervalo" abre el modal directamente y solo se
   muestra cuando no hay ninguno; con al menos uno, solo aparece en configuración.
 
+## Actividades e íconos
+
+- Cada actividad tiene `icon?` (`Activity.icon`), un id del repertorio de
+  `src/components/ui/ActivityIcon.tsx` (`ACTIVITY_ICONS`, trazos minimalistas
+  24×24). Sin valor, `ActivityIcon` pinta la etiqueta (`tag`), que es el ícono
+  por defecto de "sin actividad / elegir actividad". El ícono se elige con
+  `ActivityIconPicker` (`NewActivityModal`, `ActivityEditModal`).
+- Donde se muestre una actividad, usa `ActivityIcon` con su color en lugar de un
+  punto de color (tarjetas del Tracker, cuadrícula semanal, pickers, detalle de
+  tarea, Timer/Focus y sus listas).
+- El Tracker muestra los dos gráficos de la semana en
+  `TrackerChartsCarousel`: una tarjeta blanca deslizable (sigue al dedo/cursor
+  como las listas) con puntos que marcan la página. `WeeklyCircularChart` y
+  `WeekActivityHeatmap` van sin tarjeta propia; la cuadrícula identifica cada
+  fila con el ícono de la actividad.
+- El progreso de una tarea (pendiente o completada) muestra
+  `TaskProgressChart`: barras por día con sesiones, 14 días por página y flechas
+  cuando hay más.
+
 ## Sección Calendario
 
 - `src/hooks/useCalendarData.ts` es la única fuente de datos del calendario: cruza

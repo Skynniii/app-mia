@@ -27,7 +27,7 @@ export function WeeklyCircularChart({ activityStats, totalSeconds }: Props) {
     });
 
   return (
-    <div className="flex flex-col items-center pt-2">
+    <div className="flex flex-col items-center pt-1">
       <div className="relative" style={{ width: size, height: size }}>
         <svg width={size} height={size} className="-rotate-90">
           {/* Anillo base */}

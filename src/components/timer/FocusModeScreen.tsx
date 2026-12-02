@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { useBackHandler } from '../../hooks/useBackHandler';
 import { useWakeLock } from '../../hooks/useWakeLock';
 import { FocusRing } from './FocusRing';
+import { ActivityIcon } from '../ui/ActivityIcon';
 import type { FocusAppearance, FocusTheme } from '../../hooks/useTimerSettings';
 
 interface Props {
@@ -13,6 +14,8 @@ interface Props {
   color: string;
   /** Nombre de la actividad, arriba del reloj. */
   activityName?: string;
+  /** Ícono de la actividad, junto a su nombre. */
+  activityIcon?: string;
   /** Descripción de la sesión, debajo del reloj. */
   description?: string;
   isRunning: boolean;
@@ -43,7 +46,7 @@ function compactTime(time: string): string {
 }
 
 /** Pantalla del modo concentración: actividad, reloj y lo esencial. */
-export function FocusModeScreen({ theme, appearance, timeDisplay, progress, color, activityName, description, isRunning, keepScreenOn, bars, onToggle, onFinish, onSkip, onExit }: Props) {
+export function FocusModeScreen({ theme, appearance, timeDisplay, progress, color, activityName, activityIcon, description, isRunning, keepScreenOn, bars, onToggle, onFinish, onSkip, onExit }: Props) {
   useBackHandler(true, onExit);
   useWakeLock(keepScreenOn);
 
@@ -92,7 +95,7 @@ export function FocusModeScreen({ theme, appearance, timeDisplay, progress, colo
             className="flex items-center gap-2 mb-7 max-w-[300px] rounded-full px-3.5 py-1.5 text-[13px] font-semibold tracking-[-0.01em]"
             style={{ color: ink, background: dark ? 'rgba(255,255,255,0.07)' : '#ffffff', boxShadow: dark ? 'none' : '0 6px 18px rgba(28,28,35,0.06)' }}
           >
-            <span className="w-2 h-2 rounded-full shrink-0" style={{ background: color }} />
+            <ActivityIcon icon={activityIcon} color={color} size={15} className="shrink-0" />
             <span className="truncate">{activityName}</span>
           </span>
         )}

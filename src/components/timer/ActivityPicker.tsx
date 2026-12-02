@@ -2,6 +2,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import type { Activity } from '../../types';
 import { useBackHandler } from '../../hooks/useBackHandler';
 import { sheetTransition } from '../../utils/motion';
+import { ActivityIcon } from '../ui/ActivityIcon';
 
 interface Props {
   isOpen: boolean;
@@ -45,7 +46,7 @@ export function ActivityPicker({ isOpen, onClose, activities, selectedId, onSele
                     onClick={() => onSelect(a.id)}
                     className="flex items-center gap-3 px-2 py-3 border-none bg-transparent cursor-pointer rounded-xl hover:bg-[#f8f7fb] transition-colors text-left"
                   >
-                    <span className="w-3.5 h-3.5 rounded-full shrink-0" style={{ background: a.color }} />
+                    <ActivityIcon icon={a.icon} color={a.color} size={20} className="shrink-0" />
                     <span className="text-[15px] text-[#333] font-medium flex-1">{a.name}</span>
                     {selected && (
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7f70ff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">

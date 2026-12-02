@@ -7,6 +7,7 @@ import { useFirestoreCollection } from '../../hooks/useFirestoreCollection';
 import { SectionHeader } from '../ui/SectionHeader';
 import { WeeklyCircularChart } from './WeeklyCircularChart';
 import { WeekActivityHeatmap } from './WeekActivityHeatmap';
+import { TrackerChartsCarousel } from './TrackerChartsCarousel';
 import { ActivityStatCard } from './ActivityStatCard';
 import { ActivityDetailModal } from './ActivityDetailModal';
 import { NewActivityModal } from './NewActivityModal';
@@ -39,8 +40,8 @@ export function Tracker({ onMenuClick, onOpenAccount, onNavigate }: Props) {
 
   const sessions = sessionsColl.items;
 
-  const addActivity = useCallback((name: string, color: string) => {
-    collAddActivity({ name: name.trim(), color });
+  const addActivity = useCallback((name: string, color: string, icon?: string) => {
+    collAddActivity({ name: name.trim(), color, icon });
   }, [collAddActivity]);
 
   // Escuchar botón + de la barra de navegación
@@ -121,11 +122,21 @@ export function Tracker({ onMenuClick, onOpenAccount, onNavigate }: Props) {
             </button>
           </div>
 
-          {/* Gráfico circular del tiempo semanal */}
-          <WeeklyCircularChart activityStats={allStats} totalSeconds={totalSeconds} />
-
-          {/* Cuadrícula de actividades por día de la semana */}
-          <WeekActivityHeatmap sessions={weekSessions} activities={activities} weekStart={weekRange.start} />
+          {/* Gráficos de la semana: deslizables dentro de una tarjeta blanca */}
+          <TrackerChartsCarousel
+            slides={[
+              {
+                key: 'total',
+                label: 'Tiempo por actividad',
+                content: <WeeklyCircularChart activityStats={allStats} totalSeconds={totalSeconds} />,
+              },
+              {
+                key: 'semana',
+                label: 'Actividad por día',
+                content: <WeekActivityHeatmap sessions={weekSessions} activities={activities} weekStart={weekRange.start} />,
+              },
+            ]}
+          />
 
           {/* Separador */}
           <div className="flex items-center gap-3">
@@ -171,7 +182,7 @@ export function Tracker({ onMenuClick, onOpenAccount, onNavigate }: Props) {
       <NewActivityModal
         isOpen={showNewActivity}
         onClose={() => setShowNewActivity(false)}
-        onCreate={(name, color) => addActivity(name, color)}
+        onCreate={(name, color, icon) => addActivity(name, color, icon)}
       />
     </section>
   );

@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { dayLabel, formatElapsed, isoToDateKey } from '../../hooks/useTimeTracker';
 import { useSettings } from '../../context/SettingsContext';
 import { SessionModeIcon } from './SessionModeIcon';
+import { ActivityIcon } from '../ui/ActivityIcon';
 import { formatClockDate } from '../../utils/timeFormat';
 import type { Activity, TimeSession } from '../../types';
 
@@ -104,7 +105,7 @@ export const EntryList = memo(function EntryList({ entries, activities, onSelect
                     <div className="flex flex-col gap-1.5">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: ag.color }} />
+                          <ActivityIcon icon={ag.activity?.icon} color={ag.color} size={15} className="shrink-0" />
                           <span className="text-[12px] font-semibold text-[#777]">{ag.activity?.name ?? 'Sin actividad'}</span>
                         </div>
                         <span className="text-[12px] font-semibold text-[#999] tabular-nums">{formatElapsed(ag.total)}</span>
