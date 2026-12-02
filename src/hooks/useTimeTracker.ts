@@ -6,6 +6,7 @@ import { useUserStorage } from './useUserStorage';
 import { saveRunningSession } from '../shared/runningSession';
 import type { Activity, TimeSession, TimerMode } from '../types';
 import { formatClockDate } from '../utils/timeFormat';
+import { APP_COLORS } from '../utils/palette';
 
 /** Estado del contador en curso. startedAt === null significa pausado. */
 export interface RunningTimer {
@@ -32,8 +33,8 @@ const DEFAULT_ACTIVITIES: Activity[] = [
   { id: 'personal', name: 'Personal', color: '#ff6b81' },
 ];
 
-// Paleta de actividades: sin el morado de la app (#7f70ff) para no confundirlo con el acento.
-export const ACTIVITY_COLORS = ['#4d7cfe', '#00bcd4', '#00b8a9', '#34c77b', '#8bc34a', '#ffb300', '#ffa94d', '#f26f5b', '#ff6b81', '#e84393', '#78909c', '#37474f'];
+/** Paleta compartida: 30 colores (15 vivos y 15 pastel) sin el morado de la app. */
+export const ACTIVITY_COLORS = APP_COLORS;
 
 export function todayKey(d = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import type { Activity, Habit, HabitOccurrence } from '../../types';
 import { useBackHandler } from '../../hooks/useBackHandler';
-import { HABIT_DAY_LETTERS, WEEK_ORDER, habitState, habitVisual } from '../../utils/habits';
+import { HABIT_DAY_LETTERS, HABIT_DAY_NAMES, WEEK_ORDER, habitState, habitVisual } from '../../utils/habits';
 import { ActivityIcon } from '../ui/ActivityIcon';
 import { BackButton, DETAIL_HEADER_TOP } from '../ui/DetailScreen';
 import { HabitConsistencyGraph } from './HabitConsistencyGraph';
@@ -26,14 +26,6 @@ export function HabitDetailModal({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const { color, icon } = habitVisual(habit, activities);
   const state = habitState(habit, occurrences, today);
-
-  const toggleDay = (day: number) => {
-    const days = habit.daysOfWeek.includes(day)
-      ? habit.daysOfWeek.filter((d) => d !== day)
-      : [...habit.daysOfWeek, day].sort();
-    if (days.length === 0) return;
-    onSave({ daysOfWeek: days });
-  };
 
   const headline =
     state.kind === 'done' ? '¡Completado, buen trabajo!'
@@ -108,23 +100,23 @@ export function HabitDetailModal({
           </div>
         )}
 
-        {/* Programación */}
+        {/* Programación: solo lectura, se edita con el lápiz de la cabecera */}
         <div className="bg-white p-4 rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff]">
           <p className="eyebrow m-0 mb-3">Programación</p>
           <div className="flex justify-between gap-1">
             {WEEK_ORDER.map((day) => {
               const active = habit.daysOfWeek.includes(day);
               return (
-                <button
+                <span
                   key={day}
-                  onClick={() => toggleDay(day)}
-                  className={`w-9 h-9 rounded-full text-[13px] font-bold border-none cursor-pointer transition-all ${
-                    active ? 'text-white' : 'bg-[#f4f2fa] text-[#999]'
+                  aria-label={`${HABIT_DAY_NAMES[day]}: ${active ? 'programado' : 'sin programar'}`}
+                  className={`w-9 h-9 rounded-full text-[13px] font-bold flex items-center justify-center ${
+                    active ? 'text-white' : 'bg-[#f4f2fa] text-[#c2c0cc]'
                   }`}
                   style={active ? { background: color } : undefined}
                 >
                   {HABIT_DAY_LETTERS[day]}
-                </button>
+                </span>
               );
             })}
           </div>

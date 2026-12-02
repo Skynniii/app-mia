@@ -210,6 +210,11 @@ secrets. There are no `import.meta.env.*` reads anywhere in `src/`.
   24×24). Sin valor, `ActivityIcon` pinta la etiqueta (`tag`), que es el ícono
   por defecto de "sin actividad / elegir actividad". El ícono se elige con
   `ActivityIconPicker` (`NewActivityModal`, `ActivityEditModal`).
+- Los íconos nuevos se añaden en `src/components/ui/activityIconsExtra.tsx`
+  (`EXTRA_ACTIVITY_ICONS`, se concatena a `ACTIVITY_ICONS`), no en el archivo
+  base. La paleta compartida de 30 colores (15 vivos + 15 pastel, sin el morado
+  de la app) vive en `src/utils/palette.ts`; `ACTIVITY_COLORS` y `HABIT_COLORS`
+  la reutilizan.
 - Donde se muestre una actividad, usa `ActivityIcon` con su color en lugar de un
   punto de color (tarjetas del Tracker, cuadrícula semanal, pickers, detalle de
   tarea, Timer/Focus y sus listas).
@@ -255,6 +260,11 @@ secrets. There are no `import.meta.env.*` reads anywhere in `src/`.
   fecha de creación y cubre como mucho el último año),
   `NewHabitModal` para crear o editar y `TrackerQuickAdd` en el botón + del
   Tracker (elegir actividad o hábito; sin botón Cancelar).
+- La programación del detalle es **solo lectura** (los días se muestran como
+  indicadores, sin botones): se edita únicamente con el lápiz de la cabecera,
+  que abre `NewHabitModal`. Al guardar, `syncHabitToday` refleja el cambio hoy
+  mismo: crea la obligación si hoy pasa a ser un día del hábito y actualiza el
+  título y la actividad de la tarea pendiente de hoy.
 - Cuadritos (`HabitWeekGrid`) y consistencia (`HabitConsistencyGraph`) comparten
   el mismo lenguaje: fondo gris con el borde del color del hábito en los días
   programados y, al cumplirse, relleno tenue con el borde y el check en color

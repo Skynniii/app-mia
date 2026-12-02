@@ -3,6 +3,7 @@ import { db } from '../firebase';
 import { clean } from '../hooks/useFirestoreCollection';
 import { getCollectionStore } from '../hooks/collectionStore';
 import { todayKey } from '../hooks/useTimeTracker';
+import { APP_COLORS } from './palette';
 import type { Activity, Habit, HabitOccurrence, Task, TaskList } from '../types';
 
 export const HABIT_DAY_LETTERS = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
@@ -12,13 +13,10 @@ export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 /** Días hacia atrás que se reconcilian al reabrir la app. */
 export const BACKFILL_DAYS = 7;
 
-/**
- * Paleta propia de los hábitos: tonos profundos, distintos a los vivos de las
- * actividades, para que ambos se distingan de un vistazo.
- */
-export const HABIT_COLORS = ['#5b5bd6', '#8b5cf6', '#d946a6', '#c2416b', '#9f1239', '#b45309', '#4d7c0f', '#0f766e'];
+/** La misma biblioteca de 30 colores que las actividades (vivos y pastel). */
+export const HABIT_COLORS = APP_COLORS;
 export const DEFAULT_HABIT_ICON = 'target';
-export const DEFAULT_HABIT_COLOR = HABIT_COLORS[0];
+export const DEFAULT_HABIT_COLOR = '#6c5ce7';
 
 /** Color e ícono del hábito: los de su actividad si tiene una. */
 export function habitVisual(habit: Habit, activities: Activity[]): { color: string; icon?: string } {
@@ -195,7 +193,13 @@ async function generateForHabit(uid: string, habit: Habit, today: string): Promi
     await setDoc(occRef(uid, id), clean({ habitId: habit.id, date: key, status: 'missed', updatedAt: now }));
   }
 
-  if (!isScheduledOn(habit, today)) return;
+  await ensureTodayObligation(uid, habit, today);
+}
+
+/** Crea la obligación de hoy si el hábito toca hoy y todavía no existe. */
+async function ensureTodayObligation(uid: string, habit: Habit, today: string): Promise<void> {
+  if (habit.paused || !habit.daysOfWeek?.length || !isScheduledOn(habit, today)) return;
+  const now = new Date().toISOString();
   const todayId = occurrenceId(habit.id, today);
   const occurrences = read<HabitOccurrence>(uid, 'habitOccurrences');
   if (occurrences.some((o) => o.id === todayId)) return;
@@ -241,6 +245,35 @@ async function generateForHabit(uid: string, habit: Habit, today: string): Promi
   await setDoc(occRef(uid, todayId), clean({
     habitId: habit.id, date: today, taskId, status: 'pending', updatedAt: now,
   }));
+}
+
+/**
+ * Refleja los cambios de un hábito en el día de hoy: si hoy pasa a ser un día
+ * programado crea su obligación, y si cambia el nombre o la actividad actualiza
+ * la tarea pendiente de hoy (solo si la generó el propio hábito).
+ */
+export async function syncHabitToday(uid: string, habit: Habit): Promise<void> {
+  if (!uid || habit.paused) return;
+  const today = todayKey();
+  if (!isScheduledOn(habit, today)) return;
+
+  const occ = read<HabitOccurrence>(uid, 'habitOccurrences')
+    .find((o) => o.id === occurrenceId(habit.id, today));
+  if (!occ) {
+    await ensureTodayObligation(uid, habit, today);
+    return;
+  }
+  if (occ.status !== 'pending' || !occ.taskId || habit.taskId) return;
+
+  const task = read<Task>(uid, 'tasks').find((t) => t.id === occ.taskId);
+  if (!task || task.completed || !task.id.startsWith('hbt_')) return;
+
+  await updateDoc(taskRef(uid, task.id), {
+    title: habit.activityOnly ? '' : habit.name.trim(),
+    activityId: habit.activityId ?? deleteField(),
+    isActivityOnly: !!habit.activityOnly,
+    updatedAt: new Date().toISOString(),
+  });
 }
 
 /**

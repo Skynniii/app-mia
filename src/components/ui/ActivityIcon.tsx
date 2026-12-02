@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { EXTRA_ACTIVITY_ICONS } from './activityIconsExtra';
 
 export interface ActivityIconDef {
   id: string;
@@ -58,6 +59,7 @@ export const ACTIVITY_ICONS: ActivityIconDef[] = [
   { id: 'cart', label: 'Compras', node: (<><circle cx="9" cy="20" r="1.5" /><circle cx="18" cy="20" r="1.5" /><path d="M3 4h2l2.5 10h10L20 7H6" /></>) },
   { id: 'pill', label: 'Medicina', node: (<><rect x="3" y="9" width="18" height="6" rx="3" transform="rotate(-45 12 12)" /><path d="M8.5 8.5l7 7" /></>) },
   { id: 'bulb', label: 'Idea', node: (<><path d="M9 18h6" /><path d="M10 21h4" /><path d="M12 3a6 6 0 0 1 4 10.5c-.8.7-1 1.5-1 2.5H9c0-1-.2-1.8-1-2.5A6 6 0 0 1 12 3z" /></>) },
+  ...EXTRA_ACTIVITY_ICONS,
 ];
 
 export const DEFAULT_ACTIVITY_ICON = 'tag';
@@ -100,7 +102,7 @@ interface PickerProps {
 export function ActivityIconPicker({ value, color = '#7f70ff', onChange }: PickerProps) {
   const current = value ?? DEFAULT_ACTIVITY_ICON;
   return (
-    <div className="grid grid-cols-7 gap-2 max-h-[176px] overflow-y-auto no-scrollbar pr-0.5">
+    <div className="grid grid-cols-7 gap-2 max-h-[264px] overflow-y-auto no-scrollbar pr-0.5">
       {ACTIVITY_ICONS.map((def) => {
         const selected = current === def.id;
         return (

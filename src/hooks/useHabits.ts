@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useFirestoreCollection } from './useFirestoreCollection';
 import { todayKey } from './useTimeTracker';
-import { reconcileHabits, syncHabitObligations } from '../utils/habits';
+import { reconcileHabits, syncHabitObligations, syncHabitToday } from '../utils/habits';
 import type { Habit, HabitOccurrence, Task, TaskList } from '../types';
 
 export type HabitInput = Omit<Habit, 'id' | 'createdAt'>;
@@ -103,7 +103,12 @@ export function useHabits() {
 
   const updateHabit = useCallback((id: string, updates: Partial<Habit>) => {
     void habitsColl.update(id, updates);
-  }, [habitsColl]);
+    // Los cambios se reflejan hoy mismo: si hoy pasa a ser un día programado se
+    // crea su tarea y, al renombrar o cambiar de actividad, se refresca la
+    // tarea pendiente de hoy.
+    const current = habitsColl.items.find((h) => h.id === id);
+    if (current) void syncHabitToday(uid, { ...current, ...updates }).catch(console.error);
+  }, [habitsColl, uid]);
 
   const deleteHabit = useCallback((id: string) => {
     const ids = occColl.items.filter((o) => o.habitId === id).map((o) => o.id);
