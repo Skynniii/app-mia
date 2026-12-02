@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { SettingsProvider, useSettings } from './context/SettingsContext';
 import { DeviceCapabilityProvider } from './context/DeviceCapabilityContext';
 import { migrateToSubcollections } from './hooks/useFirestoreCollection';
+import { useHabitsSync } from './hooks/useHabits';
 import { getCollectionStore, resetCollectionStores } from './hooks/collectionStore';
 import { NavegacionBar } from './components/navegacion/NavegacionBar';
 import { SyncStatusPill } from './components/ui/SyncStatusPill';
@@ -42,6 +43,8 @@ function preloadViews() {
 function AppContent() {
   const { user, authLoading } = useAuth();
   const { settings } = useSettings();
+  // Genera la obligación de los hábitos al cambiar el día, desde cualquier sección.
+  useHabitsSync();
   const [view, setView] = useState<ViewType>('cronometro');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -59,7 +62,7 @@ function AppContent() {
     // Datos en segundo plano: las colecciones se suscriben una sola vez (las
     // comparte collectionStore), así cada sección abre con sus datos listos y
     // sin el hueco de carga después de la animación.
-    ['tasks', 'taskLists', 'activities', 'timeSessions', 'calendarEvents']
+    ['tasks', 'taskLists', 'activities', 'timeSessions', 'calendarEvents', 'habits', 'habitOccurrences']
       .forEach((name) => getCollectionStore(user.uid, name));
     const idleWindow = window as Window & {
       requestIdleCallback?: (cb: () => void) => number;

@@ -10,6 +10,7 @@ import { useTimerSettings, type CustomInterval } from '../../hooks/useTimerSetti
 import { useUserStorage } from '../../hooks/useUserStorage';
 import { setPendingTimerTask, getPendingTimerTask, clearPendingTimerTask } from '../../shared/pendingTimerTask';
 import { completeTaskAdvances } from '../../shared/advances';
+import { completeHabitOccurrenceForTask } from '../../utils/habits';
 import { subscribeFocusRequest } from '../../shared/focusRequest';
 import { sortListsForDisplay } from '../../utils/listOrder';
 import { buildNextRepeatTask } from '../../utils/repeatTask';
@@ -102,11 +103,17 @@ export function TimeTracker({ onMenuClick, onOpenAccount }: Props) {
 
     // El avance que llevó al Timer queda hecho al registrar la sesión; la
     // tarea original solo suma el tiempo.
-    if (avanceTaskId) tasksColl.update(avanceTaskId, { completed: true, completedAt: now });
+    if (avanceTaskId) {
+      tasksColl.update(avanceTaskId, { completed: true, completedAt: now });
+      if (uid) completeHabitOccurrenceForTask(uid, avanceTaskId);
+    }
 
     if (task) {
       // Tarea-actividad: al registrar su tiempo se retira de la lista.
       if (task.isActivityOnly && !avanceTaskId) {
+        // Retirar la tarea-actividad es su forma de completarse: si vino de un
+        // hábito, su ocasión del día queda cumplida.
+        if (uid) completeHabitOccurrenceForTask(uid, task.id);
         tasksColl.remove(task.id);
         return;
       }

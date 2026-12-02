@@ -6,15 +6,20 @@ import { useActivities } from '../../hooks/useActivities';
 import { useFirestoreCollection } from '../../hooks/useFirestoreCollection';
 import { SectionHeader } from '../ui/SectionHeader';
 import { WeeklyCircularChart } from './WeeklyCircularChart';
-import { WeekActivityHeatmap } from './WeekActivityHeatmap';
+import { WeekActivityBarChart } from './WeekActivityBarChart';
 import { TrackerChartsCarousel } from './TrackerChartsCarousel';
+import { HabitsSection } from './HabitsSection';
+import { NewHabitModal } from './NewHabitModal';
+import { HabitDetailModal } from './HabitDetailModal';
+import { TrackerQuickAdd } from './TrackerQuickAdd';
 import { ActivityStatCard } from './ActivityStatCard';
 import { ActivityDetailModal } from './ActivityDetailModal';
 import { NewActivityModal } from './NewActivityModal';
 import {
   getActivityStats, getWeekRange, getWeekLabel, filterSessionsByDateRange, type ActivityStats,
 } from './trackerUtils';
-import type { Activity, Task, TaskList, TimeSession, ViewType } from '../../types';
+import { useHabits } from '../../hooks/useHabits';
+import type { Activity, Habit, Task, TaskList, TimeSession, ViewType } from '../../types';
 
 interface Props {
   onMenuClick: () => void;
@@ -31,7 +36,13 @@ export function Tracker({ onMenuClick, onOpenAccount, onNavigate }: Props) {
   const sessionsColl = useFirestoreCollection<TimeSession>(uid, 'timeSessions');
   const [selectedActivityIdx, setSelectedActivityIdx] = useState<number | null>(null);
   const [showNewActivity, setShowNewActivity] = useState(false);
+  const [showQuickAdd, setShowQuickAdd] = useState(false);
+  const [showNewHabit, setShowNewHabit] = useState(false);
+  const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
+  const [openHabitId, setOpenHabitId] = useState<string | null>(null);
   const [weekOffset, setWeekOffset] = useState(0);
+
+  const { habits, occurrences, today, addHabit, updateHabit, deleteHabit } = useHabits();
 
   const tasksColl = useFirestoreCollection<Task>(uid, 'tasks');
   const listsColl = useFirestoreCollection<TaskList>(uid, 'taskLists');
@@ -44,9 +55,9 @@ export function Tracker({ onMenuClick, onOpenAccount, onNavigate }: Props) {
     collAddActivity({ name: name.trim(), color, icon });
   }, [collAddActivity]);
 
-  // Escuchar botón + de la barra de navegación
+  // Escuchar botón + de la barra de navegación: elegir actividad o hábito
   useEffect(() => {
-    const handler = () => setShowNewActivity(true);
+    const handler = () => setShowQuickAdd(true);
     window.addEventListener('app-add', handler);
     return () => window.removeEventListener('app-add', handler);
   }, []);
@@ -85,6 +96,7 @@ export function Tracker({ onMenuClick, onOpenAccount, onNavigate }: Props) {
 
   const totalSeconds = weekSessions.reduce((sum, s) => sum + s.duration, 0);
   const selectedActivity = selectedActivityIdx != null ? allStats[selectedActivityIdx] : null;
+  const openHabit = openHabitId ? habits.find((h) => h.id === openHabitId) ?? null : null;
   const isGhost = selectedActivity?.activity.id === GHOST_ACTIVITY.id;
 
   const handleToggleTask = (taskId: string) => {
@@ -132,8 +144,8 @@ export function Tracker({ onMenuClick, onOpenAccount, onNavigate }: Props) {
               },
               {
                 key: 'semana',
-                label: 'Actividad por día',
-                content: <WeekActivityHeatmap sessions={weekSessions} activities={activities} weekStart={weekRange.start} />,
+                label: 'Tiempo por día',
+                content: <WeekActivityBarChart sessions={weekSessions} activities={activities} weekStart={weekRange.start} />,
               },
             ]}
           />
@@ -159,6 +171,17 @@ export function Tracker({ onMenuClick, onOpenAccount, onNavigate }: Props) {
           ) : (
             <p className="text-center text-[14px] text-[#999] py-6 m-0">Aún no tienes actividades</p>
           )}
+
+          {/* Hábitos: de actividad primero, luego independientes, con sus cuadritos */}
+          <HabitsSection
+            habits={habits}
+            occurrences={occurrences}
+            activities={activities}
+            weekStart={weekRange.start}
+            today={today}
+            onOpenHabit={(habit) => setOpenHabitId(habit.id)}
+            onCreateHabit={() => setShowNewHabit(true)}
+          />
         </div>
       </div>
 
@@ -175,9 +198,53 @@ export function Tracker({ onMenuClick, onOpenAccount, onNavigate }: Props) {
             onDeleteActivity={(id) => { deleteActivity(id); setSelectedActivityIdx(null); }}
             onToggleTask={handleToggleTask}
             onNavigate={onNavigate}
+            habits={habits.filter((h) => h.activityId === selectedActivity.activity.id)}
+            occurrences={occurrences}
+            activities={activities}
+            today={today}
+            weekStart={weekRange.start}
+            onAddHabit={addHabit}
+            onUpdateHabit={updateHabit}
+            onDeleteHabit={deleteHabit}
           />
         )}
       </AnimatePresence>
+
+      <AnimatePresence>
+        {openHabit && (
+          <HabitDetailModal
+            key={openHabit.id}
+            habit={openHabit}
+            occurrences={occurrences}
+            activities={activities}
+            today={today}
+            weekStart={weekRange.start}
+            onBack={() => setOpenHabitId(null)}
+            onSave={(updates) => updateHabit(openHabit.id, updates)}
+            onDelete={() => { deleteHabit(openHabit.id); setOpenHabitId(null); }}
+            onEdit={() => setEditingHabit(openHabit)}
+          />
+        )}
+      </AnimatePresence>
+
+      <NewHabitModal
+        isOpen={showNewHabit || !!editingHabit}
+        onClose={() => { setShowNewHabit(false); setEditingHabit(null); }}
+        onSave={(data) => {
+          if (editingHabit) updateHabit(editingHabit.id, data);
+          else addHabit(data);
+        }}
+        habit={editingHabit}
+        activities={activities}
+        tasks={tasks}
+      />
+
+      <TrackerQuickAdd
+        isOpen={showQuickAdd}
+        onClose={() => setShowQuickAdd(false)}
+        onCreateActivity={() => setShowNewActivity(true)}
+        onCreateHabit={() => setShowNewHabit(true)}
+      />
 
       <NewActivityModal
         isOpen={showNewActivity}

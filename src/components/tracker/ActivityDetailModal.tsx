@@ -12,11 +12,13 @@ import { useSettings } from '../../context/SettingsContext';
 import { ConsistencyGraph } from './ConsistencyGraph';
 import { ActivityTrendStats } from './ActivityTrendStats';
 import { ActivityGoalCard } from './ActivityGoalCard';
+import { ActivityHabitsCard } from './ActivityHabitsCard';
+import type { HabitInput } from '../../hooks/useHabits';
 import { HourlyFrequencyChart } from './HourlyFrequencyChart';
 import { ActivityEditModal } from './ActivityEditModal';
 import { TaskDetailView } from '../tareas/TaskDetailView';
 import { SessionDetailModal } from '../timer/SessionDetailModal';
-import type { Activity, TimeSession, Task, TaskList, ViewType } from '../../types';
+import type { Activity, Habit, HabitOccurrence, TimeSession, Task, TaskList, ViewType } from '../../types';
 import { setPendingTimerTask } from '../../shared/pendingTimerTask';
 import { BackButton, DETAIL_HEADER_TOP } from '../ui/DetailScreen';
 import { ActivityIcon } from '../ui/ActivityIcon';
@@ -31,6 +33,14 @@ interface Props {
   onDeleteActivity: (id: string) => void;
   onToggleTask: (taskId: string) => void;
   onNavigate: (v: ViewType) => void;
+  habits: Habit[];
+  occurrences: HabitOccurrence[];
+  activities: Activity[];
+  today: string;
+  weekStart: Date;
+  onAddHabit: (data: HabitInput) => void;
+  onUpdateHabit: (id: string, updates: Partial<Habit>) => void;
+  onDeleteHabit: (id: string) => void;
 }
 
 type Tab = 'principal' | 'tareas' | 'estadisticas' | 'registros';
@@ -42,7 +52,10 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'registros', label: 'Registros' },
 ];
 
-export function ActivityDetailModal({ activity, sessions, tasks, lists, onBack, onUpdateActivity, onDeleteActivity, onToggleTask, onNavigate }: Props) {
+export function ActivityDetailModal({
+  activity, sessions, tasks, lists, onBack, onUpdateActivity, onDeleteActivity, onToggleTask, onNavigate,
+  habits, occurrences, activities, today, weekStart, onAddHabit, onUpdateHabit, onDeleteHabit,
+}: Props) {
   useBackHandler(true, onBack);
   const { settings } = useSettings();
   const { user } = useAuth();
@@ -201,6 +214,20 @@ export function ActivityDetailModal({ activity, sessions, tasks, lists, onBack, 
                   activity={activity}
                   sessions={sessions}
                   onSaveGoal={(goal) => onUpdateActivity(activity.id, { goal: goal ?? deleteField() } as Partial<Activity>)}
+                />
+
+                {/* Hábitos de la actividad */}
+                <ActivityHabitsCard
+                  activity={activity}
+                  habits={habits}
+                  occurrences={occurrences}
+                  activities={activities}
+                  tasks={tasks}
+                  today={today}
+                  weekStart={weekStart}
+                  onAdd={onAddHabit}
+                  onUpdate={onUpdateHabit}
+                  onDelete={onDeleteHabit}
                 />
 
                 {/* Stats en lista */}

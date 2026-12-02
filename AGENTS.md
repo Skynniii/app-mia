@@ -216,12 +216,35 @@ secrets. There are no `import.meta.env.*` reads anywhere in `src/`.
 - El Tracker muestra los dos gráficos de la semana en
   `TrackerChartsCarousel`: una tarjeta blanca deslizable (sigue al dedo/cursor
   como las listas) con puntos que marcan la página. `WeeklyCircularChart` y
-  `WeekActivityHeatmap` van sin tarjeta propia; la cuadrícula identifica cada
-  fila con el ícono de la actividad.
+  `WeekActivityBarChart` (barras apiladas por día con el color de cada
+  actividad) van sin tarjeta propia. Los cuadritos de la semana son de hábitos
+  (`HabitWeekGrid`).
 - El progreso de una tarea (pendiente o completada) muestra
   `TaskProgressChart`: el mismo gráfico de Estadísticas del Tracker (eje Y,
   rejilla y barras), pero solo con los días que tienen registros (sin días
   vacíos) y 15 días por página con flechas cuando hay más.
+
+## Hábitos
+
+- `Habit` y `HabitOccurrence` (`src/types`) viven en las subcolecciones `habits`
+  y `habitOccurrences`. Un hábito es una rutina semanal (`daysOfWeek`,
+  0 = domingo), con actividad opcional y tarea existente opcional.
+- `useHabits` genera la obligación de cada día programado: con tarea elegida
+  crea un avance (`Avanzar en: …` con `linkedTaskId`), con actividad crea la
+  tarea-actividad y sin actividad una tarea propia con el nombre del hábito.
+  La tarea usa un id fijo (`hbt_{habitId}_{fecha}`) y la ocasión
+  `{habitId}_{fecha}`, así recargas y varios dispositivos no duplican nada.
+- Si la obligación queda pendiente, el siguiente día programado la **renueva**
+  (misma tarea, `scheduledDate` al día) y la ocasión anterior queda `missed`.
+  Al completar la tarea la ocasión pasa a `completed` y, si era la tarea
+  elegida del hábito, el vínculo se libera (se borra `taskId`).
+- Una tarea-actividad se completa al retirarse: `TimeTracker` llama a
+  `completeHabitOccurrenceForTask` antes de borrarla.
+- UI: `HabitsSection` debajo de Actividades en Tracker (tarjetas + cuadritos
+  `HabitWeekGrid`), `ActivityHabitsCard` debajo de la meta en la vista de la
+  actividad, `HabitDetailModal` para estado/programación/historial,
+  `NewHabitModal` para crear o editar y `TrackerQuickAdd` en el botón + del
+  Tracker (elegir actividad o hábito).
 
 ## Sección Calendario
 

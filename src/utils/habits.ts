@@ -1,0 +1,223 @@
+import { deleteField, doc, setDoc, updateDoc } from 'firebase/firestore';
+import { db } from '../firebase';
+import { clean } from '../hooks/useFirestoreCollection';
+import { getCollectionStore } from '../hooks/collectionStore';
+import { todayKey } from '../hooks/useTimeTracker';
+import type { Habit, HabitOccurrence, Task, TaskList } from '../types';
+
+export const HABIT_DAY_LETTERS = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+export const HABIT_DAY_NAMES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+/** Orden de la semana en los selectores (lunes → domingo). */
+export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+/** Días hacia atrás que se reconcilian al reabrir la app. */
+export const BACKFILL_DAYS = 7;
+
+// ─── Fechas ───
+
+function toDateKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function shiftDateKey(key: string, days: number): string {
+  const [y, m, d] = key.split('-').map(Number);
+  return toDateKey(new Date(y, m - 1, d + days));
+}
+
+export function weekdayOfKey(key: string): number {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d).getDay();
+}
+
+export function dayNameOfKey(key: string): string {
+  return HABIT_DAY_NAMES[weekdayOfKey(key)];
+}
+
+// ─── Programación ───
+
+export function isScheduledOn(habit: Habit, dateKey: string): boolean {
+  return (habit.daysOfWeek ?? []).includes(weekdayOfKey(dateKey));
+}
+
+/** Siguiente día programado (por defecto, a partir de mañana). */
+export function nextScheduledKey(habit: Habit, fromKey: string, includeFrom = false): string | null {
+  for (let i = includeFrom ? 0 : 1; i <= 8; i++) {
+    const key = shiftDateKey(fromKey, i);
+    if (isScheduledOn(habit, key)) return key;
+  }
+  return null;
+}
+
+export function occurrenceId(habitId: string, dateKey: string): string {
+  return `${habitId}_${dateKey}`;
+}
+
+export function habitTaskId(habitId: string, dateKey: string): string {
+  return `hbt_${habitId}_${dateKey}`;
+}
+
+// ─── Estado para la interfaz ───
+
+export type HabitState =
+  | { kind: 'done'; next: string | null }
+  | { kind: 'pending'; since: string; todayScheduled: boolean }
+  | { kind: 'off'; next: string | null };
+
+export function habitState(habit: Habit, occurrences: HabitOccurrence[], today: string): HabitState {
+  const mine = occurrences.filter((o) => o.habitId === habit.id);
+  if (mine.some((o) => o.date === today && o.status === 'completed')) {
+    return { kind: 'done', next: nextScheduledKey(habit, today) };
+  }
+  const pending = mine
+    .filter((o) => o.status === 'pending')
+    .sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+  if (pending) {
+    return { kind: 'pending', since: pending.date, todayScheduled: isScheduledOn(habit, today) };
+  }
+  return { kind: 'off', next: nextScheduledKey(habit, today) };
+}
+
+export type HabitCellStatus = 'done' | 'pending' | 'missed' | 'scheduled' | 'none';
+
+export function habitCellStatus(
+  habit: Habit,
+  occurrences: HabitOccurrence[],
+  dateKey: string,
+  today: string,
+): HabitCellStatus {
+  const occ = occurrences.find((o) => o.id === occurrenceId(habit.id, dateKey));
+  if (occ) {
+    if (occ.status === 'completed') return 'done';
+    return occ.status === 'pending' ? 'pending' : 'missed';
+  }
+  if (!isScheduledOn(habit, dateKey)) return 'none';
+  if (dateKey > today) return 'scheduled';
+  const createdKey = habit.createdAt ? toDateKey(new Date(habit.createdAt)) : dateKey;
+  if (dateKey < createdKey) return 'none';
+  return dateKey === today ? 'scheduled' : 'missed';
+}
+
+// ─── Firestore ───
+
+const read = <T extends { id: string }>(uid: string, name: string): T[] =>
+  getCollectionStore<T>(uid, name).getSnapshot().items;
+
+const taskRef = (uid: string, id: string) => doc(db, 'users', uid, 'tasks', id);
+const occRef = (uid: string, id: string) => doc(db, 'users', uid, 'habitOccurrences', id);
+const habitRef = (uid: string, id: string) => doc(db, 'users', uid, 'habits', id);
+
+/**
+ * Ajusta las ocasiones a la realidad de las tareas: una tarea completada
+ * cierra su ocasión y una tarea eliminada deja la ocasión como perdida. Si la
+ * tarea elegida del hábito se completa, el vínculo queda libre.
+ */
+export async function reconcileHabits(uid: string): Promise<void> {
+  const habits = read<Habit>(uid, 'habits');
+  const occurrences = read<HabitOccurrence>(uid, 'habitOccurrences');
+  const tasks = read<Task>(uid, 'tasks');
+  const now = new Date().toISOString();
+
+  for (const occ of occurrences) {
+    if (occ.status !== 'pending' || !occ.taskId) continue;
+    const task = tasks.find((t) => t.id === occ.taskId);
+    if (!task) {
+      await updateDoc(occRef(uid, occ.id), { status: 'missed', updatedAt: now });
+    } else if (task.completed) {
+      await updateDoc(occRef(uid, occ.id), {
+        status: 'completed', completedAt: task.completedAt ?? now, updatedAt: now,
+      });
+    }
+  }
+
+  for (const habit of habits) {
+    if (!habit.taskId) continue;
+    const task = tasks.find((t) => t.id === habit.taskId);
+    if (!task || task.completed) {
+      await updateDoc(habitRef(uid, habit.id), { taskId: deleteField(), updatedAt: now });
+    }
+  }
+}
+
+/**
+ * Genera la obligación de cada hábito para hoy. Una sola vez por hábito y día:
+ * la clave estable (`habitId_fecha`) y el id fijo de la tarea evitan
+ * duplicados entre recargas y dispositivos.
+ */
+export async function syncHabitObligations(uid: string, processed: Set<string>): Promise<void> {
+  const today = todayKey();
+  for (const habit of read<Habit>(uid, 'habits')) {
+    const key = `${habit.id}_${today}`;
+    if (processed.has(key)) continue;
+    await generateForHabit(uid, habit, today);
+    processed.add(key);
+  }
+}
+
+async function generateForHabit(uid: string, habit: Habit, today: string): Promise<void> {
+  if (habit.paused || !habit.daysOfWeek?.length) return;
+  const now = new Date().toISOString();
+  const createdKey = habit.createdAt ? toDateKey(new Date(habit.createdAt)) : today;
+  const windowStart = shiftDateKey(today, -(BACKFILL_DAYS - 1));
+  const start = windowStart > createdKey ? windowStart : createdKey;
+
+  // Días programados vencidos sin ocasión: se registran como perdidos para que
+  // el historial refleje el tiempo en que la app estuvo cerrada.
+  for (let key = start; key < today; key = shiftDateKey(key, 1)) {
+    if (!isScheduledOn(habit, key)) continue;
+    const id = occurrenceId(habit.id, key);
+    if (read<HabitOccurrence>(uid, 'habitOccurrences').some((o) => o.id === id)) continue;
+    await setDoc(occRef(uid, id), clean({ habitId: habit.id, date: key, status: 'missed', updatedAt: now }));
+  }
+
+  if (!isScheduledOn(habit, today)) return;
+  const todayId = occurrenceId(habit.id, today);
+  const occurrences = read<HabitOccurrence>(uid, 'habitOccurrences');
+  if (occurrences.some((o) => o.id === todayId)) return;
+
+  const tasks = read<Task>(uid, 'tasks');
+  const lists = read<TaskList>(uid, 'taskLists');
+  const open = occurrences
+    .filter((o) => o.habitId === habit.id && o.status === 'pending')
+    .sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+  const openTask = open?.taskId ? tasks.find((t) => t.id === open.taskId && !t.completed) : undefined;
+
+  let taskId: string;
+  if (openTask) {
+    // Se renueva la misma obligación: no se crea otra tarea.
+    taskId = openTask.id;
+    await updateDoc(taskRef(uid, taskId), { scheduledDate: today, updatedAt: now });
+    for (const occ of occurrences.filter((o) => o.habitId === habit.id && o.status === 'pending')) {
+      await updateDoc(occRef(uid, occ.id), { status: 'missed', updatedAt: now });
+    }
+  } else {
+    taskId = habitTaskId(habit.id, today);
+    if (!tasks.some((t) => t.id === taskId)) {
+      const chosen = habit.taskId ? tasks.find((t) => t.id === habit.taskId && !t.completed) : undefined;
+      const base = { completed: false, isImportant: false, createdAt: now, scheduledDate: today };
+      const listId = lists.find((l) => habit.activityId && l.activityId === habit.activityId)?.id ?? 'principal';
+      const data = chosen
+        ? { ...base, listId: chosen.listId, title: `Avanzar en: ${chosen.title}`, linkedTaskId: chosen.id, activityId: chosen.activityId }
+        : habit.activityId
+          ? { ...base, listId, title: '', isActivityOnly: true, activityId: habit.activityId }
+          : { ...base, listId: 'principal', title: habit.name };
+      await setDoc(taskRef(uid, taskId), clean(data));
+    }
+  }
+
+  await setDoc(occRef(uid, todayId), clean({
+    habitId: habit.id, date: today, taskId, status: 'pending', updatedAt: now,
+  }));
+}
+
+/**
+ * Cierra la ocasión de una tarea-actividad que se retira al registrar su
+ * tiempo: desaparecer de la lista es su forma de completarse.
+ */
+export function completeHabitOccurrenceForTask(uid: string, taskId: string): void {
+  if (!uid || !taskId) return;
+  const occ = read<HabitOccurrence>(uid, 'habitOccurrences')
+    .find((o) => o.taskId === taskId && o.status === 'pending');
+  if (!occ) return;
+  const now = new Date().toISOString();
+  void updateDoc(occRef(uid, occ.id), { status: 'completed', completedAt: now, updatedAt: now })
+    .catch(console.error);
+}

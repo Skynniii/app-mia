@@ -77,6 +77,37 @@ export interface Activity {
   updatedAt?: string;
 }
 
+/** Hábito: rutina semanal que genera su obligación cada día programado. */
+export interface Habit {
+  id: string;
+  name: string;
+  /** Días programados: 0 = domingo … 6 = sábado. */
+  daysOfWeek: number[];
+  /** Actividad del hábito (sin valor: hábito independiente). */
+  activityId?: string;
+  /** Tarea existente elegida; se libera al completarla. */
+  taskId?: string;
+  paused?: boolean;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+/**
+ * Ocasión de un hábito. La fecha es la del día programado y la tarea es la
+ * obligación generada: si queda pendiente se reutiliza en el siguiente día
+ * programado, mientras la ocasión anterior queda como perdida.
+ */
+export interface HabitOccurrence {
+  /** `${habitId}_${date}`: clave estable que evita duplicados. */
+  id: string;
+  habitId: string;
+  date: string;                     // YYYY-MM-DD
+  taskId?: string;
+  status: 'pending' | 'completed' | 'missed';
+  completedAt?: string;
+  updatedAt?: string;
+}
+
 export interface CalendarEvent {
   id: string;
   title: string;
