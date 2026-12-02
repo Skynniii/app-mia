@@ -8,6 +8,7 @@ import {
 } from '../../utils/habits';
 import { ActivityIcon, ActivityIconPicker } from '../ui/ActivityIcon';
 import { CheckGlyph } from './HabitWeekGrid';
+import { hexToRgba } from './trackerUtils';
 
 interface Props {
   isOpen: boolean;
@@ -74,6 +75,8 @@ function HabitForm({ habit, defaultActivityId, lockActivity, activities, tasks, 
 
   const activity = activities.find((a) => a.id === activityId);
   const pickedTask = taskId ? tasks.find((t) => t.id === taskId) : undefined;
+  /** Hábito traído de una tarea: el título se hereda y no se edita. */
+  const isLinked = !!pickedTask;
 
   // Colores propios de hábitos, sin repetir los que ya usa una actividad.
   const colorOptions = useMemo(
@@ -130,41 +133,55 @@ function HabitForm({ habit, defaultActivityId, lockActivity, activities, tasks, 
         <input
           type="text"
           value={name}
-          onChange={(e) => { setName(e.target.value); if (taskId) setTaskId(undefined); setActivityOnly(false); }}
+          onChange={(e) => { if (isLinked) return; setName(e.target.value); setActivityOnly(false); }}
           onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
           placeholder="¿Qué hábito quieres crear?"
+          readOnly={isLinked}
           autoFocus={!habit}
-          className="w-full bg-[#f7f6f9] rounded-xl border-none py-2.5 pl-3.5 pr-11 text-[15px] text-[#333] placeholder:text-[#aaa] outline-none shadow-[inset_2px_2px_5px_#e6e6e6,inset_-2px_-2px_5px_#ffffff]"
+          className={`w-full border rounded-xl py-3 pl-3.5 pr-10 text-[15px] outline-none transition-colors ${
+            isLinked
+              ? 'border-[#7f70ff]/30 bg-[#f0edff] text-[#7f70ff] font-medium cursor-default'
+              : 'border-[#e4e4ed] text-[#333] bg-[#fafafc] focus:border-[#7f70ff] focus:bg-white'
+          }`}
         />
-        <button
-          type="button"
-          onClick={() => setPickerOpen(true)}
-          title={pickedTask ? `Tarea: ${pickedTask.title}` : 'Vincular una tarea'}
-          className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-transparent border-none cursor-pointer text-[#999] hover:bg-[#f0f0f5] transition-colors"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="7" y1="17" x2="17" y2="7" /><polyline points="9 7 17 7 17 15" /></svg>
-        </button>
+        {(!name.trim() || isLinked) && (
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            aria-label="Traer desde una tarea"
+            title={pickedTask ? `Tarea: ${pickedTask.title}` : 'Vincular una tarea'}
+            className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center rounded-full bg-transparent border-none cursor-pointer text-[#999] hover:bg-[#f0f0f5] transition-colors"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="7" y1="17" x2="17" y2="7" /><polyline points="9 7 17 7 17 15" /></svg>
+          </button>
+        )}
       </div>
 
       {!activityId && (
-        <div className="flex items-center gap-2.5">
+        <div className="flex gap-2.5">
           <button
             type="button"
             onClick={() => setSheet('icon')}
             aria-label="Elegir ícono"
-            className="w-11 h-11 rounded-full flex items-center justify-center border-none cursor-pointer transition-transform active:scale-95"
-            style={{ background: `${color}18`, boxShadow: `inset 0 0 0 1.5px ${color}40` }}
+            className="flex-1 h-11 rounded-xl flex items-center justify-center gap-2 border-none cursor-pointer bg-[#f7f6f9] transition-transform active:scale-[0.98]"
+            style={{ boxShadow: `inset 0 0 0 1.5px ${hexToRgba(color, 0.28)}` }}
           >
-            <ActivityIcon icon={icon} color={color} size={22} />
+            <ActivityIcon icon={icon} color={color} size={19} />
+            <span className="text-[13px] font-semibold text-[#555]">Ícono</span>
           </button>
           <button
             type="button"
             onClick={() => setSheet('color')}
             aria-label="Elegir color"
-            className="w-11 h-11 rounded-full border-none cursor-pointer transition-transform active:scale-95"
-            style={{ background: color, boxShadow: '0 0 0 2px #fff, 0 0 0 3.5px #e6e4ef' }}
-          />
-          <span className="text-[12px] text-[#a0a0a0]">Ícono y color</span>
+            className="flex-1 h-11 rounded-xl flex items-center justify-center gap-2 border-none cursor-pointer bg-[#f7f6f9] transition-transform active:scale-[0.98]"
+            style={{ boxShadow: 'inset 0 0 0 1.5px #e4e1ee' }}
+          >
+            <span
+              className="w-[18px] h-[18px] rounded-full shrink-0"
+              style={{ background: color, boxShadow: '0 0 0 2px #fff, 0 0 0 3px rgba(0,0,0,0.06)' }}
+            />
+            <span className="text-[13px] font-semibold text-[#555]">Color</span>
+          </button>
         </div>
       )}
 

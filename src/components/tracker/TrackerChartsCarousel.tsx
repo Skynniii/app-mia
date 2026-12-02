@@ -6,8 +6,6 @@ interface Slide {
   label: string;
   /** Título centrado sobre el gráfico. */
   title: string;
-  /** Título tenue, a modo de subtítulo. */
-  muted?: boolean;
   content: ReactNode;
 }
 
@@ -60,11 +58,7 @@ export function TrackerChartsCarousel({ slides }: Props) {
         initial={{ opacity: 0, y: 3 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22, ease: 'easeOut' }}
-        className={`m-0 mb-2 text-center ${
-          active.muted
-            ? 'text-[12px] font-medium text-[#a0a0a0]'
-            : 'text-[11px] font-semibold uppercase tracking-[0.09em] text-[#8b8b98]'
-        }`}
+        className="m-0 mb-2 text-center text-[12px] font-bold uppercase tracking-[0.08em] text-[#57525f]"
       >
         {active.title}
       </motion.p>

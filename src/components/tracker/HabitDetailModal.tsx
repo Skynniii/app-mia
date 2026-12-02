@@ -73,21 +73,40 @@ export function HabitDetailModal({
       </div>
 
       <div className="flex-1 overflow-y-auto no-scrollbar px-4 pb-8 flex flex-col gap-4">
-        {/* Estado de hoy */}
-        <div
-          className="p-4 rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff] flex items-center gap-3"
-          style={{ background: state.kind === 'done' ? '#e9f9f0' : '#ffffff' }}
-        >
-          <div
-            className="w-11 h-11 rounded-full flex items-center justify-center shrink-0"
-            style={{ background: state.kind === 'done' ? '#34c77b' : `${color}1f` }}
-          >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={state.kind === 'done' ? '#fff' : color} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M5 13l4 4L19 7" />
-            </svg>
+        {/* Estado de hoy (o aviso de pausa) */}
+        {habit.paused ? (
+          <div className="p-4 rounded-[16px] bg-[#efedf6] flex items-center gap-3">
+            <div
+              className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 bg-white/80"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill={color} aria-hidden>
+                <rect x="6.5" y="4" width="4" height="16" rx="1.4" />
+                <rect x="13.5" y="4" width="4" height="16" rx="1.4" />
+              </svg>
+            </div>
+            <div className="min-w-0">
+              <p className="text-[15px] font-bold text-[#333] m-0">Hábito en pausa</p>
+              <p className="text-[12px] text-[#777] m-0 mt-0.5 leading-snug">
+                No se crean sus tareas hasta que lo reanudes.
+              </p>
+            </div>
           </div>
-          <p className={`text-[15px] font-bold m-0 ${state.kind === 'done' ? 'text-[#1f8f57]' : 'text-[#333]'}`}>{headline}</p>
-        </div>
+        ) : (
+          <div
+            className="p-4 rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff] flex items-center gap-3"
+            style={{ background: state.kind === 'done' ? '#e9f9f0' : '#ffffff' }}
+          >
+            <div
+              className="w-11 h-11 rounded-full flex items-center justify-center shrink-0"
+              style={{ background: state.kind === 'done' ? '#34c77b' : `${color}1f` }}
+            >
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={state.kind === 'done' ? '#fff' : color} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M5 13l4 4L19 7" />
+              </svg>
+            </div>
+            <p className={`text-[15px] font-bold m-0 ${state.kind === 'done' ? 'text-[#1f8f57]' : 'text-[#333]'}`}>{headline}</p>
+          </div>
+        )}
 
         {/* Programación */}
         <div className="bg-white p-4 rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff]">

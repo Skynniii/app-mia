@@ -103,15 +103,16 @@ export function HabitConsistencyGraph({ habit, occurrences, activities, today }:
               <div key={wIdx} className="flex flex-col gap-[3px]">
                 {week.map((date) => {
                   const status = habitCellStatus(habit, occurrences, date, today);
+                  // Mismo lenguaje que los cuadritos del Tracker: fondo gris con
+                  // el borde en el color del hábito y, al cumplirse, relleno tenue
+                  // con el borde siempre más marcado.
+                  const borderColor = status === 'missed' ? hexToRgba(color, 0.4) : color;
                   const style =
                     status === 'done'
-                      ? { background: color }
+                      ? { background: hexToRgba(color, 0.38), boxShadow: `inset 0 0 0 1.8px ${color}` }
                       : status === 'none'
-                        ? { background: '#f4f2fa' }
-                        : {
-                          background: '#ffffff',
-                          boxShadow: `inset 0 0 0 1.5px ${status === 'pending' ? color : hexToRgba(color, 0.35)}`,
-                        };
+                        ? { background: '#f2f1f6' }
+                        : { background: '#f2f1f6', boxShadow: `inset 0 0 0 1.8px ${borderColor}` };
                   return (
                     <div
                       key={date}

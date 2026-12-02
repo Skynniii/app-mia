@@ -82,11 +82,11 @@ export function WeekActivityBarChart({ sessions, activities, weekStart }: Props)
   return (
     <div className="flex gap-2 pt-4">
       {/* Eje Y: horas totales */}
-      <div className="relative w-8 shrink-0" style={{ height: CHART_HEIGHT }}>
+      <div className="relative w-7 shrink-0" style={{ height: CHART_HEIGHT }}>
         {scale.ticks.map((v) => (
           <span
             key={v}
-            className="absolute right-1 -translate-y-1/2 text-[9px] font-semibold text-[#b0aec0] tabular-nums leading-none"
+            className="absolute right-1.5 -translate-y-1/2 text-[10px] font-semibold text-[#a3a0b0] tabular-nums leading-none"
             style={{ bottom: `${(v / scale.max) * 100}%` }}
           >
             {axisLabel(v)}
@@ -100,42 +100,46 @@ export function WeekActivityBarChart({ sessions, activities, weekStart }: Props)
           {scale.ticks.map((v) => (
             <div
               key={v}
-              className="absolute left-0 right-0 border-t border-dashed border-[#e8e4f2]"
+              className="absolute left-0 right-0 border-t border-dashed border-[#ece9f4]"
               style={{ bottom: `${(v / scale.max) * 100}%` }}
             />
           ))}
-          <div className="absolute left-0 right-0 bottom-0 border-t border-[#dcd7e8]" />
+          <div className="absolute left-0 right-0 bottom-0 h-px bg-[#e2deee]" />
 
           {/* Barras */}
-          <div className="absolute inset-0 flex items-end gap-[5px]">
+          <div className="absolute inset-0 flex items-end justify-between gap-1">
             {rows.map((row, rowIdx) => (
               <div
                 key={row.dateKey}
                 title={row.total > 0 ? `${row.number} · ${formatDuration(row.total)}` : `${row.number} · sin registros`}
-                className="relative flex-1 h-full rounded-[7px] bg-[#f4f2fa] overflow-hidden"
+                className="relative flex-1 h-full flex items-end justify-center"
               >
-                <div className="absolute inset-x-0 bottom-0 flex flex-col justify-end h-full">
-                  {[...row.segments].reverse().map((seg, i, all) => (
-                    <motion.div
-                      key={`${row.dateKey}-${i}`}
-                      initial={{ height: '0%' }}
-                      animate={{ height: `${(seg.seconds / 3600 / scale.max) * 100}%` }}
-                      transition={{ duration: 0.6, delay: 0.04 + rowIdx * 0.02 + i * 0.08, ease: [0.22, 1, 0.36, 1] }}
-                      style={{
-                        background: seg.color,
-                        borderRadius: i === all.length - 1 ? '4px 4px 0 0' : undefined,
-                        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.22)',
-                      }}
-                    />
-                  ))}
-                </div>
+                {row.total > 0 && (
+                  <motion.div
+                    initial={{ height: 0 }}
+                    animate={{ height: `${(row.total / 3600 / scale.max) * 100}%` }}
+                    transition={{ duration: 0.55, delay: 0.05 + rowIdx * 0.03, ease: [0.22, 1, 0.36, 1] }}
+                    className="relative w-full max-w-[26px] flex flex-col justify-end overflow-hidden rounded-[6px]"
+                  >
+                    {[...row.segments].reverse().map((seg, i) => (
+                      <div
+                        key={`${row.dateKey}-${i}`}
+                        style={{
+                          height: `${(seg.seconds / 3600 / scale.max) * 100}%`,
+                          background: seg.color,
+                          borderTop: i > 0 ? '1.5px solid rgba(255,255,255,0.92)' : undefined,
+                        }}
+                      />
+                    ))}
+                  </motion.div>
+                )}
               </div>
             ))}
           </div>
         </div>
 
         {/* Días */}
-        <div className="flex gap-[5px] mt-1.5">
+        <div className="flex gap-1 mt-1.5">
           {rows.map((row, dayIdx) => (
             <div key={row.dateKey} className="flex-1 flex flex-col items-center gap-0.5">
               <span className={`text-[12px] font-bold tabular-nums leading-none ${row.isToday ? 'text-[#7f70ff]' : 'text-[#333]'}`}>
@@ -150,7 +154,7 @@ export function WeekActivityBarChart({ sessions, activities, weekStart }: Props)
       </div>
 
       {/* Espacio simétrico al eje para centrar el gráfico */}
-      <div className="w-8 shrink-0" aria-hidden />
+      <div className="w-7 shrink-0" aria-hidden />
     </div>
   );
 }

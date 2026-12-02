@@ -240,9 +240,12 @@ secrets. There are no `import.meta.env.*` reads anywhere in `src/`.
   La tarea usa un id fijo (`hbt_{habitId}_{fecha}`) y la ocasión
   `{habitId}_{fecha}`, así recargas y varios dispositivos no duplican nada.
 - Si la obligación queda pendiente, el siguiente día programado la **renueva**
-  (misma tarea, `scheduledDate` al día) y la ocasión anterior queda `missed`.
-  Al completar la tarea la ocasión pasa a `completed` y, si era la tarea
-  elegida del hábito, el vínculo se libera (se borra `taskId`).
+  (misma tarea, se le borra `scheduledDate`) y la ocasión anterior queda
+  `missed`. Al completar la tarea la ocasión pasa a `completed` y, si era la
+  tarea elegida del hábito, el vínculo se libera (se borra `taskId`).
+- Las tareas de los hábitos se crean el mismo día y **sin fecha**
+  (`scheduledDate` ausente): viven en la lista vinculada a "Hoy" del Principal
+  (`hoyListId`), no en el calendario ni en "Mañana".
 - Una tarea-actividad se completa al retirarse: `TimeTracker` llama a
   `completeHabitOccurrenceForTask` antes de borrarla.
 - UI: `HabitsSection` debajo de Actividades en Tracker (cuadritos
@@ -252,12 +255,24 @@ secrets. There are no `import.meta.env.*` reads anywhere in `src/`.
   fecha de creación y cubre como mucho el último año),
   `NewHabitModal` para crear o editar y `TrackerQuickAdd` en el botón + del
   Tracker (elegir actividad o hábito; sin botón Cancelar).
+- Cuadritos (`HabitWeekGrid`) y consistencia (`HabitConsistencyGraph`) comparten
+  el mismo lenguaje: fondo gris con el borde del color del hábito en los días
+  programados y, al cumplirse, relleno tenue con el borde y el check en color
+  pleno (el borde siempre resalta más que el relleno). La consistencia no lleva
+  check.
+- Un hábito pausado (`habit.paused`) no aparece en los cuadritos de la semana:
+  su tarjeta se minimiza con la etiqueta "En pausa" y su detalle cambia el
+  estado de hoy por un aviso de pausa.
 - `NewHabitModal`: el título es el único campo de texto ("¿Qué hábito quieres
   crear?") y su flecha trae una tarea existente. Con una tarea de actividad se
   selecciona esa actividad y el hábito crea avances; con una tarea sin actividad
   se usa su texto para las tareas del hábito. Sin texto, la actividad elegida
   basta para crear (tareas-actividad). Desde la vista de una actividad la
   actividad viene fija y la flecha solo lista sus tareas.
+- La flecha de `NewHabitModal` se oculta en cuanto hay texto propio; con una
+  tarea elegida se queda visible y el título pasa a solo lectura (estilo
+  morado), igual que en `NuevaTareaModal`. El campo usa el mismo borde/fondo
+  que el de Tasks.
 - Color e ícono propios del hábito (`Habit.icon`, `Habit.color`) solo si no
   tiene actividad: paleta `HABIT_COLORS` (tonos profundos, sin repetir los de
   las actividades) e íconos de `ACTIVITY_ICONS`. `habitVisual()` resuelve

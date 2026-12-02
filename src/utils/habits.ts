@@ -211,7 +211,8 @@ async function generateForHabit(uid: string, habit: Habit, today: string): Promi
   if (openTask) {
     // Se renueva la misma obligación: no se crea otra tarea.
     taskId = openTask.id;
-    await updateDoc(taskRef(uid, taskId), { scheduledDate: today, updatedAt: now });
+    // Las tareas de hábitos no llevan fecha: viven en la lista de "Hoy".
+    await updateDoc(taskRef(uid, taskId), { scheduledDate: deleteField(), updatedAt: now });
     for (const occ of occurrences.filter((o) => o.habitId === habit.id && o.status === 'pending')) {
       await updateDoc(occRef(uid, occ.id), { status: 'missed', updatedAt: now });
     }
@@ -219,8 +220,8 @@ async function generateForHabit(uid: string, habit: Habit, today: string): Promi
     taskId = habitTaskId(habit.id, today);
     if (!tasks.some((t) => t.id === taskId)) {
       const chosen = habit.taskId ? tasks.find((t) => t.id === habit.taskId && !t.completed) : undefined;
-      const base = { completed: false, isImportant: false, createdAt: now, scheduledDate: today };
-      // Las tareas de los hábitos viven en la lista vinculada a "Hoy" del Principal.
+      // Sin fecha: la tarea aparece el mismo día en la lista vinculada a "Hoy".
+      const base = { completed: false, isImportant: false, createdAt: now };
       const principal = lists.find((l) => l.id === 'principal');
       const hoyListId = principal?.hoyListId && lists.some((l) => l.id === principal.hoyListId)
         ? principal.hoyListId

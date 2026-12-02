@@ -141,7 +141,6 @@ export function Tracker({ onMenuClick, onOpenAccount, onNavigate }: Props) {
                 key: 'total',
                 label: 'Tiempo por actividad',
                 title: 'Tiempo registrado',
-                muted: true,
                 content: <WeeklyCircularChart activityStats={allStats} totalSeconds={totalSeconds} />,
               },
               {

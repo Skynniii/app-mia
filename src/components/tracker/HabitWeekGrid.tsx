@@ -87,17 +87,17 @@ export function HabitWeekGrid({ habits, occurrences, activities, sessions, weekS
               const minutes = habit.activityId
                 ? minutesByActivity.get(`${habit.activityId}_${d.dateKey}`) ?? 0
                 : 0;
-              const fillAlpha = minutes > 0 ? 0.7 + 0.3 * Math.min(1, minutes / 45) : 0.45;
+              // El relleno de un día cumplido es tenue; el borde y el check van
+              // con el color pleno para que resalten sobre ese relleno.
+              const fillAlpha = 0.26 + 0.22 * Math.min(1, minutes / 45);
+              const borderColor = status === 'missed' ? hexToRgba(color, 0.4) : color;
 
               const style =
                 status === 'done'
-                  ? { background: hexToRgba(color, fillAlpha) }
+                  ? { background: hexToRgba(color, fillAlpha), boxShadow: `inset 0 0 0 1.8px ${color}` }
                   : status === 'none'
                     ? { background: EMPTY_CELL }
-                    : {
-                      background: '#ffffff',
-                      boxShadow: `inset 0 0 0 1.6px ${status === 'pending' ? color : hexToRgba(color, status === 'missed' ? 0.45 : 0.3)}`,
-                    };
+                    : { background: EMPTY_CELL, boxShadow: `inset 0 0 0 1.8px ${borderColor}` };
 
               return (
                 <div
@@ -107,14 +107,10 @@ export function HabitWeekGrid({ habits, occurrences, activities, sessions, weekS
                   title={`${habit.name} · ${d.number}: ${STATUS_LABELS[status]}`}
                 >
                   {status === 'done' && (
-                    <span
-                      className="w-[19px] h-[19px] rounded-full flex items-center justify-center"
-                      style={{ background: 'rgba(255,255,255,0.95)' }}
-                    >
-                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M5 13l4 4L19 7" />
-                      </svg>
-                    </span>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="8.6" />
+                      <path d="M8.4 12.3l2.5 2.5 4.7-5" />
+                    </svg>
                   )}
                 </div>
               );

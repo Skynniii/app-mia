@@ -3,6 +3,7 @@ import type { Activity, Habit, HabitOccurrence, TimeSession } from '../../types'
 import { habitState, habitVisual } from '../../utils/habits';
 import { ActivityIcon } from '../ui/ActivityIcon';
 import { HabitWeekGrid } from './HabitWeekGrid';
+import { hexToRgba } from './trackerUtils';
 
 interface Props {
   habits: Habit[];
@@ -45,6 +46,14 @@ export function HabitsSection({
     return [...withActivity, ...standalone];
   }, [habits, activities]);
 
+  // Los hábitos pausados no ocupan los cuadritos de la semana.
+  const active = useMemo(() => ordered.filter((h) => !h.paused), [ordered]);
+  // En las tarjetas, los pausados quedan al final y en versión minimizada.
+  const cards = useMemo(
+    () => [...ordered.filter((h) => !h.paused), ...ordered.filter((h) => h.paused)],
+    [ordered],
+  );
+
   return (
     <>
       <div className="flex items-center gap-3">
@@ -68,22 +77,50 @@ export function HabitsSection({
         </div>
       ) : (
         <>
-          <div className="bg-white p-4 rounded-[16px] shadow-[6px_6px_12px_#e6e6e6,-6px_-6px_12px_#ffffff]">
-            <HabitWeekGrid
-              habits={ordered}
-              occurrences={occurrences}
-              activities={activities}
-              sessions={sessions}
-              weekStart={weekStart}
-              today={today}
-              onOpenHabit={onOpenHabit}
-            />
-          </div>
+          {active.length > 0 && (
+            <div className="bg-white p-4 rounded-[16px] shadow-[6px_6px_12px_#e6e6e6,-6px_-6px_12px_#ffffff]">
+              <HabitWeekGrid
+                habits={active}
+                occurrences={occurrences}
+                activities={activities}
+                sessions={sessions}
+                weekStart={weekStart}
+                today={today}
+                onOpenHabit={onOpenHabit}
+              />
+            </div>
+          )}
 
           <div className="flex flex-col gap-3">
-            {ordered.map((habit) => {
+            {cards.map((habit) => {
               const { color, icon } = habitVisual(habit, activities);
               const state = habitState(habit, occurrences, today);
+              if (habit.paused) {
+                return (
+                  <button
+                    key={habit.id}
+                    onClick={() => onOpenHabit(habit)}
+                    className="bg-white px-3.5 py-2 rounded-[14px] shadow-[2px_2px_8px_#e6e6e6,-2px_-2px_8px_#ffffff] flex items-center gap-2.5 border-none cursor-pointer text-left transition-transform active:scale-[0.98] w-full"
+                  >
+                    <span
+                      className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
+                      style={{ background: hexToRgba(color, 0.1) }}
+                    >
+                      {icon
+                        ? <ActivityIcon icon={icon} color={hexToRgba(color, 0.55)} size={15} />
+                        : <CheckIcon color={hexToRgba(color, 0.55)} />}
+                    </span>
+                    <p className="flex-1 min-w-0 text-[13px] font-medium text-[#9a97a5] truncate m-0">{habit.name}</p>
+                    <span className="flex items-center gap-1 shrink-0 rounded-full bg-[#f2f1f6] px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#8b8b98]">
+                      <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                        <rect x="6" y="4" width="4" height="16" rx="1.2" />
+                        <rect x="14" y="4" width="4" height="16" rx="1.2" />
+                      </svg>
+                      En pausa
+                    </span>
+                  </button>
+                );
+              }
               const line =
                 state.kind === 'done'
                   ? '¡Completado, buen trabajo!'
@@ -107,7 +144,6 @@ export function HabitsSection({
                   <div className="flex-1 min-w-0">
                     <p className="text-[15px] font-semibold text-[#1c1c23] tracking-[-0.01em] truncate m-0">
                       {habit.name}
-                      {habit.paused && <span className="text-[11px] font-normal text-[#a0a0a0]"> · pausado</span>}
                     </p>
                     <p className={`text-[12px] m-0 mt-0.5 ${state.kind === 'done' ? 'text-[#34c77b]' : state.kind === 'pending' ? 'text-[#7f70ff]' : 'text-[#999]'}`}>
                       {line}
