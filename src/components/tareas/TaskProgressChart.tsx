@@ -1,19 +1,20 @@
 import { useMemo, useState } from 'react';
 import type { TimeSession } from '../../types';
 import { isoToDateKey, dayLabel } from '../../hooks/useTimeTracker';
-import { formatDuration } from '../tracker/trackerUtils';
+import { formatDuration, hexToRgba } from '../tracker/trackerUtils';
 
 interface Props {
   sessions: TimeSession[];
   color?: string;
 }
 
-/** Días por página: dos semanas, como el gráfico de la pestaña Estadísticas. */
-const DAYS_PER_PAGE = 14;
+/** Días con registros por página: el eje X mantiene siempre este ancho fijo. */
+const DAYS_PER_PAGE = 15;
 
 /**
- * Gráfico de barras del progreso de una tarea: una barra por día con sesiones
- * registradas. Si hay más de dos semanas de progreso se pagina con flechas.
+ * Gráfico de progreso de una tarea: el mismo de la pestaña Estadísticas del
+ * Tracker, pero solo con los días que tienen registros (sin días vacíos).
+ * Si hay más de 15 días con registros, las flechas pasan a los siguientes.
  */
 export function TaskProgressChart({ sessions, color = '#7f70ff' }: Props) {
   const [page, setPage] = useState(0);
@@ -32,7 +33,12 @@ export function TaskProgressChart({ sessions, color = '#7f70ff' }: Props) {
   const pages = Math.max(1, Math.ceil(dailyTotals.length / DAYS_PER_PAGE));
   const safePage = Math.min(page, pages - 1);
   const visible = dailyTotals.slice(safePage * DAYS_PER_PAGE, safePage * DAYS_PER_PAGE + DAYS_PER_PAGE);
-  const max = Math.max(...visible.map((d) => d.total), 1);
+  const maxTotal = Math.max(...visible.map((d) => d.total), 1);
+  const niceMax = maxTotal <= 3600 ? 3600 : Math.ceil(maxTotal / 3600) * 3600;
+  const yLabels = useMemo(
+    () => Array.from({ length: 5 }, (_, i) => formatDuration(Math.round((niceMax * i) / 4))).reverse(),
+    [niceMax],
+  );
 
   if (dailyTotals.length === 0) return null;
 
@@ -62,25 +68,53 @@ export function TaskProgressChart({ sessions, color = '#7f70ff' }: Props) {
         </div>
       )}
 
-      <div className="flex items-end gap-1.5 h-[64px]">
-        {visible.map((d) => (
-          <div
-            key={d.dateKey}
-            className="flex-1 h-full flex items-end"
-            title={`${dayLabel(d.dateKey)} · ${formatDuration(d.total)}`}
-          >
+      <div className="flex" style={{ height: 140 }}>
+        {/* Eje Y */}
+        <div className="flex flex-col justify-between pr-2 text-[9px] text-[#aaa] tabular-nums items-end" style={{ height: '100%' }}>
+          {yLabels.map((label, i) => (
+            <span key={i} className="leading-none">{label}</span>
+          ))}
+        </div>
+        {/* Área del gráfico */}
+        <div className="flex-1 relative">
+          {yLabels.map((_, i) => (
             <div
-              className="w-full rounded-t-[4px] transition-[height] duration-500"
-              style={{ height: `${Math.max(6, (d.total / max) * 100)}%`, background: color }}
+              key={i}
+              className="absolute left-0 right-0 border-t border-[#f1eff6]"
+              style={{ top: `${(i / (yLabels.length - 1)) * 100}%` }}
             />
+          ))}
+          <div className="absolute inset-0 flex items-end justify-between gap-[2px]">
+            {Array.from({ length: DAYS_PER_PAGE }, (_, i) => {
+              const d = visible[i];
+              const heightPct = d ? (d.total / niceMax) * 100 : 0;
+              return (
+                <div
+                  key={d?.dateKey ?? `slot-${i}`}
+                  className="flex-1 flex flex-col items-center h-full justify-end"
+                  title={d ? `${dayLabel(d.dateKey)} · ${formatDuration(d.total)}` : undefined}
+                >
+                  {d && (
+                    <div
+                      className="w-full rounded-t-[3px] transition-all"
+                      style={{
+                        height: `${Math.max(4, heightPct)}%`,
+                        background: hexToRgba(color, 0.3 + (d.total / maxTotal) * 0.7),
+                      }}
+                    />
+                  )}
+                </div>
+              );
+            })}
           </div>
-        ))}
+        </div>
       </div>
-      <div className="flex gap-1.5 mt-1.5">
-        {visible.map((d) => (
-          <span key={d.dateKey} className="flex-1 text-center text-[9px] text-[#aaa] tabular-nums">
-            {Number(d.dateKey.slice(8, 10))}
-          </span>
+      {/* Eje X */}
+      <div className="flex pl-8 mt-1.5">
+        {Array.from({ length: DAYS_PER_PAGE }, (_, i) => (
+          <div key={visible[i]?.dateKey ?? `label-${i}`} className="flex-1 text-center">
+            <span className="text-[8px] text-[#aaa]">{visible[i] ? Number(visible[i].dateKey.slice(8, 10)) : ''}</span>
+          </div>
         ))}
       </div>
     </div>

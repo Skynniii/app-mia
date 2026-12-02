@@ -17,7 +17,6 @@ export interface RepeatConfig {
   endType: 'never' | 'on' | 'after';
   endDate?: string;
   occurrences?: number;
-  hideUntilNextRepeat?: boolean;
 }
 
 export interface Task {
@@ -38,6 +37,12 @@ export interface Task {
   completedAt?: string;
   subtasks?: SubTask[];
   repeat?: RepeatConfig;
+  /** Día (YYYY-MM-DD) desde el que la ocurrencia programada se hace visible. */
+  hiddenUntil?: string;
+  /** Índice de la ocurrencia dentro de la serie (0 = la original). */
+  repeatCount?: number;
+  /** Id de la tarea completada que programó esta ocurrencia. */
+  repeatOfId?: string;
   isSeparator?: boolean;
   linkedTaskId?: string;            // ID de la tarea original a la que esta tarea hace referencia (avance)
   isActivityOnly?: boolean;         // ítem de actividad pura (sin título, muestra la actividad en la lista)
@@ -83,7 +88,7 @@ export interface CalendarEvent {
   notes?: string;
   birthday?: boolean;               // se repite cada año (cumpleaños)
   updatedAt?: string;
-  // Eventos importados de Google Calendar (solo lectura, los gestiona el sync)
+  // Origen Google Calendar: solo referencia; el evento ya se edita en la app.
   source?: 'google';
   googleCalendarId?: string;        // vínculo (GoogleCalendarLink.id)
   googleUid?: string;               // UID del evento en el ICS
@@ -100,6 +105,8 @@ export interface GoogleCalendarLink {
   kind: 'calendar' | 'birthday' | 'holiday';
   color: string;
   lastSync?: string;
+  /** Ids ya copiados a la app: no se vuelven a crear ni se resucitan si se borran. */
+  importedIds?: string[];
 }
 
 export interface TimeSession {

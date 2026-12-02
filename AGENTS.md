@@ -219,8 +219,9 @@ secrets. There are no `import.meta.env.*` reads anywhere in `src/`.
   `WeekActivityHeatmap` van sin tarjeta propia; la cuadrícula identifica cada
   fila con el ícono de la actividad.
 - El progreso de una tarea (pendiente o completada) muestra
-  `TaskProgressChart`: barras por día con sesiones, 14 días por página y flechas
-  cuando hay más.
+  `TaskProgressChart`: el mismo gráfico de Estadísticas del Tracker (eje Y,
+  rejilla y barras), pero solo con los días que tienen registros (sin días
+  vacíos) y 15 días por página con flechas cuando hay más.
 
 ## Sección Calendario
 
@@ -249,6 +250,29 @@ secrets. There are no `import.meta.env.*` reads anywhere in `src/`.
 - Detalles: los eventos usan `EventDetail`/`EventForm`, las tareas
   `TaskDetailView`, los registros `SessionDetailModal` (con
   `incrementTaskTime` al vincular/desvincular, igual que en `TimeTracker`).
+
+## Google Calendar (importación)
+
+- Los calendarios vinculados solo **copian** las ocurrencias nuevas a
+  `calendarEvents` como eventos normales (sin `source: 'google'`): se editan y
+  borran en la app y el sync no las vuelve a tocar.
+- `GoogleCalendarLink.importedIds` evita duplicados y resucitar eventos
+  borrados; desvincular un calendario no borra lo ya copiado.
+
+## Tareas que se repiten
+
+- `src/utils/repeatTask.ts` calcula la siguiente ocurrencia
+  (`buildNextRepeatTask`). Al completar una tarea con `repeat` se crea una copia
+  pendiente con la próxima `scheduledDate`, `hiddenUntil` = el día anterior,
+  `repeatOfId` y `repeatCount`.
+- `useTasks` filtra las ocurrencias con `hiddenUntil` futuro: no aparecen en
+  listas, Principal ni calendario hasta el día anterior a su fecha.
+- Si la tarea no se completa a tiempo no se duplica: sigue pendiente (atrasada)
+  y, al completarla, la serie salta a la siguiente fecha futura.
+- Al desmarcar la tarea original se borra la ocurrencia aún oculta.
+  `TimeTracker.handleTaskAfterSession` usa el mismo helper al completar desde el
+  Timer. `RepeatModal` ya no tiene la opción "Ocultar hasta la próxima
+  repetición".
 
 ## Safe areas (edge-to-edge)
 

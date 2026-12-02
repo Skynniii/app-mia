@@ -12,6 +12,7 @@ import { setPendingTimerTask, getPendingTimerTask, clearPendingTimerTask } from 
 import { completeTaskAdvances } from '../../shared/advances';
 import { subscribeFocusRequest } from '../../shared/focusRequest';
 import { sortListsForDisplay } from '../../utils/listOrder';
+import { buildNextRepeatTask } from '../../utils/repeatTask';
 import { SectionHeader } from '../ui/SectionHeader';
 import { ActivityIcon } from '../ui/ActivityIcon';
 import { TodaySummary } from './TodaySummary';
@@ -106,6 +107,8 @@ export function TimeTracker({ onMenuClick, onOpenAccount }: Props) {
       // original se completan también todos sus avances existentes.
       if (task && complete && !avanceTaskId) {
         tasksColl.update(taskId, { completed: true, completedAt: new Date().toISOString() });
+        const next = buildNextRepeatTask(task);
+        if (next) tasksColl.add(next);
         if (uid) void completeTaskAdvances(uid, taskId);
       }
     }

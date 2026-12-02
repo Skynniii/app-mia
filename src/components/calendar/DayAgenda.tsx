@@ -82,11 +82,11 @@ export function DayAgenda({ date, items, onSelectItem, onNewTask, onNewEvent }: 
                 onClick={() => onSelectItem(it)}
                 className="flex items-stretch w-full p-0 border-none bg-transparent cursor-pointer text-left py-1.5 active:scale-[0.98] transition-transform"
               >
-                <div className="w-[54px] flex flex-col items-end justify-center shrink-0 pr-1">
+                <div className="w-[62px] flex flex-col items-end justify-center shrink-0 pr-1">
                   {hasTime ? (
                     <>
-                      <span className="text-[13px] font-bold text-[#555] tabular-nums leading-tight">{formatEventTime(minToHHMM(it.startMin!), settings.timeFormat)}</span>
-                      {it.endMin !== undefined && <span className="text-[11px] text-[#aaa] tabular-nums">{formatEventTime(minToHHMM(it.endMin), settings.timeFormat)}</span>}
+                      <span className="text-[13px] font-bold text-[#555] tabular-nums leading-tight whitespace-nowrap">{formatEventTime(minToHHMM(it.startMin!), settings.timeFormat)}</span>
+                      {it.endMin !== undefined && <span className="text-[11px] text-[#aaa] tabular-nums whitespace-nowrap">{formatEventTime(minToHHMM(it.endMin), settings.timeFormat)}</span>}
                     </>
                   ) : (
                     <span className="text-[10px] font-semibold text-[#aaa] text-right leading-tight">Todo<br />el día</span>

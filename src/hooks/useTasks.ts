@@ -1,21 +1,10 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { deleteField } from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
-import { useFirestoreCollection, incrementTaskTime } from './useFirestoreCollection';
-import { useSettings } from '../context/SettingsContext';
-import type { Task, TaskList, RepeatConfig, SubTask, Activity } from '../types';
-
-function calculateNextDate(currentDate: string | undefined, repeat: RepeatConfig): string | undefined {
-  if (!currentDate) return undefined;
-  const d = new Date(currentDate);
-  switch (repeat.frequency) {
-    case 'daily': d.setDate(d.getDate() + repeat.interval); break;
-    case 'weekly': d.setDate(d.getDate() + repeat.interval * 7); break;
-    case 'monthly': d.setMonth(d.getMonth() + repeat.interval); break;
-    case 'yearly': d.setFullYear(d.getFullYear() + repeat.interval); break;
-  }
-  return d.toISOString();
-}
+import { useFirestoreCollection } from './useFirestoreCollection';
+import { todayKey } from './useTimeTracker';
+import { buildNextRepeatTask } from '../utils/repeatTask';
+import type { Task, TaskList, RepeatConfig, Activity } from '../types';
 
 const PRINCIPAL_ID = 'principal';
 
@@ -49,19 +38,26 @@ const CLOSED: ModalConfig = {
 export function useTasks() {
   const { user } = useAuth();
   const uid = user?.uid ?? null;
-  const { settings } = useSettings();
 
   const listsColl = useFirestoreCollection<TaskList>(uid, 'taskLists');
   const tasksColl = useFirestoreCollection<Task>(uid, 'tasks');
   const { items: lists, loading: listsLoading, ready: listsReady, set: listSet, batchSet: listBatchSet } = listsColl;
-  const { items: tasks, loading: tasksLoading, ready: tasksReady, set: taskSet, update: taskUpdate, batchSet: taskBatchSet, batchRemove: taskBatchRemove } = tasksColl;
+  const { items: allTasks, loading: tasksLoading, ready: tasksReady, set: taskSet, update: taskUpdate, batchSet: taskBatchSet, batchRemove: taskBatchRemove } = tasksColl;
+
+  // Las ocurrencias programadas de una tarea repetida viven ocultas hasta el
+  // día anterior a su fecha; a partir de ahí se comportan como tareas normales.
+  const today = todayKey();
+  const tasks = useMemo(
+    () => allTasks.filter((t) => !t.hiddenUntil || t.hiddenUntil <= today),
+    [allTasks, today],
+  );
 
   // Semilla para usuarios nuevos: solo cuando el primer snapshot del SERVIDOR
   // llega vacío, y una sola vez por cuenta en este dispositivo (si más tarde se
   // borran todas las tareas no se vuelven a crear).
   useEffect(() => {
     if (!uid || !listsReady || !tasksReady) return;
-    if (lists.length > 0 || tasks.length > 0) return;
+    if (lists.length > 0 || allTasks.length > 0) return;
     const seedKey = `lumina-seeded:${uid}`;
     if (localStorage.getItem(seedKey)) return;
     localStorage.setItem(seedKey, '1');
@@ -69,13 +65,13 @@ export function useTasks() {
     SEED_TASKS.forEach((t) => taskSet(t.id, {
       listId: t.listId, title: t.title, completed: t.completed, isImportant: t.isImportant, createdAt: t.createdAt, subtasks: t.subtasks,
     }));
-  }, [uid, listsReady, tasksReady, lists, tasks, listSet, taskSet]);
+  }, [uid, listsReady, tasksReady, lists, allTasks, listSet, taskSet]);
 
   // Limpieza de campos de fecha corruptos (objetos enviados por error a Firestore)
   const cleanedTasksRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (!uid || tasksLoading) return;
-    for (const task of tasks) {
+    for (const task of allTasks) {
       if (cleanedTasksRef.current.has(task.id)) continue;
       const updates: Record<string, unknown> = {};
       if (task.scheduledDate != null && typeof task.scheduledDate !== 'string') {
@@ -92,7 +88,7 @@ export function useTasks() {
         taskUpdate(task.id, updates as Partial<Task>);
       }
     }
-  }, [uid, tasks, tasksLoading, taskUpdate]);
+  }, [uid, allTasks, tasksLoading, taskUpdate]);
 
   const [modal, setModal] = useState<ModalConfig>(CLOSED);
   const closeModal = useCallback(() => setModal((p) => ({ ...p, isOpen: false })), []);
@@ -125,14 +121,14 @@ export function useTasks() {
     setModal({
       isOpen: true, type: 'confirm', title: '¿Estás seguro de que deseas borrar esta lista?',
       onConfirm: () => {
-        const taskIds = tasks.filter((t) => t.listId === id).map((t) => t.id);
+        const taskIds = allTasks.filter((t) => t.listId === id).map((t) => t.id);
         listsColl.remove(id);
         taskBatchRemove(taskIds);
         closeModal();
       },
       onCancel: closeModal,
     });
-  }, [lists.length, lists, tasks, listsColl, taskBatchRemove, closeModal]);
+  }, [lists.length, lists, allTasks, listsColl, taskBatchRemove, closeModal]);
 
   const renameList = useCallback((id: string, currentName: string) => {
     if (id === PRINCIPAL_ID) {
@@ -193,26 +189,25 @@ export function useTasks() {
   }, [tasksColl, lists]);
 
   const toggleTask = useCallback((taskId: string) => {
-    const task = tasks.find((t) => t.id === taskId);
+    const task = allTasks.find((t) => t.id === taskId);
     if (!task) return;
     const completing = !task.completed;
 
-    if (completing && task.repeat?.enabled && task.repeat?.hideUntilNextRepeat) {
-      const nextDate = calculateNextDate(task.scheduledDate, task.repeat);
-      const newSubtasks: SubTask[] | undefined = task.subtasks?.map((s) => ({ ...s, completed: false }));
-      tasksColl.add({
-        ...task,
-        completed: false, completedAt: undefined,
-        scheduledDate: nextDate, subtasks: newSubtasks,
-      });
-      tasksColl.update(taskId, { completed: true, completedAt: new Date().toISOString() });
+    tasksColl.update(taskId, {
+      completed: completing,
+      completedAt: completing ? new Date().toISOString() : deleteField(),
+    });
+
+    if (completing) {
+      // La siguiente ocurrencia queda programada (visible el día anterior).
+      const next = buildNextRepeatTask(task);
+      if (next) tasksColl.add(next);
     } else {
-      tasksColl.update(taskId, {
-        completed: completing,
-        completedAt: completing ? new Date().toISOString() : deleteField(),
-      });
+      // Al deshacer la tarea, se descarta la ocurrencia aún oculta que generó.
+      const next = allTasks.find((t) => t.repeatOfId === taskId && !t.completed);
+      if (next && next.hiddenUntil && next.hiddenUntil > todayKey()) taskBatchRemove([next.id]);
     }
-  }, [tasks, tasksColl]);
+  }, [allTasks, tasksColl, taskBatchRemove]);
 
   const updateTask = useCallback((taskId: string, updates: Partial<Task>) => {
     // Convierte undefined a deleteField() para que Firestore elimine el campo
@@ -297,18 +292,18 @@ export function useTasks() {
   const setListActivity = useCallback((listId: string, activityId: string | null) => {
     if (activityId) {
       listsColl.update(listId, { activityId });
-      const toUpdate = tasks
+      const toUpdate = allTasks
         .filter((t) => t.listId === listId && !t.isSeparator && !t.isActivityOnly && t.activityId !== activityId)
         .map((t) => ({ ...t, activityId }));
       if (toUpdate.length > 0) taskBatchSet(toUpdate);
     } else {
       listsColl.update(listId, { activityId: deleteField() });
-      const toUpdate = tasks
+      const toUpdate = allTasks
         .filter((t) => t.listId === listId && !t.isSeparator && !t.isActivityOnly && t.activityId !== undefined)
         .map((t) => ({ ...t, activityId: undefined }));
       if (toUpdate.length > 0) taskBatchSet(toUpdate);
     }
-  }, [lists, tasks, listsColl, taskBatchSet]);
+  }, [lists, allTasks, listsColl, taskBatchSet]);
 
   // Crear una lista para una actividad: reúne todas las tareas con esa actividad (batch)
   const createActivityList = useCallback((activity: Activity) => {
@@ -320,11 +315,11 @@ export function useTasks() {
       createdAt: new Date().toISOString(),
     });
     // Mover todas las tareas con esa actividad a la nueva lista en una sola transacción
-    const toMove = tasks
+    const toMove = allTasks
       .filter((t) => t.activityId === activity.id && !t.isSeparator && t.listId !== id)
       .map((t) => ({ ...t, listId: id }));
     if (toMove.length > 0) taskBatchSet(toMove);
-  }, [lists.length, tasks, listsColl, taskBatchSet]);
+  }, [lists.length, allTasks, listsColl, taskBatchSet]);
 
   return {
     lists, tasks, loading: listsLoading || tasksLoading,
