@@ -1,8 +1,18 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { animate, motion, useMotionValue } from 'framer-motion';
 
+interface Slide {
+  key: string;
+  label: string;
+  /** Título centrado sobre el gráfico. */
+  title: string;
+  /** Título tenue, a modo de subtítulo. */
+  muted?: boolean;
+  content: ReactNode;
+}
+
 interface Props {
-  slides: { key: string; label: string; content: ReactNode }[];
+  slides: Slide[];
 }
 
 /**
@@ -41,9 +51,23 @@ export function TrackerChartsCarousel({ slides }: Props) {
     }
   };
 
+  const active = slides[index];
+
   return (
     <div className="flex flex-col px-1">
-      <p className="eyebrow m-0 mb-2 px-1">Tiempo registrado</p>
+      <motion.p
+        key={active.key}
+        initial={{ opacity: 0, y: 3 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22, ease: 'easeOut' }}
+        className={`m-0 mb-2 text-center ${
+          active.muted
+            ? 'text-[12px] font-medium text-[#a0a0a0]'
+            : 'text-[11px] font-semibold uppercase tracking-[0.09em] text-[#8b8b98]'
+        }`}
+      >
+        {active.title}
+      </motion.p>
 
       <div ref={wrapRef} className="overflow-hidden">
         <motion.div
@@ -61,8 +85,14 @@ export function TrackerChartsCarousel({ slides }: Props) {
           }}
           className="flex"
         >
-          {slides.map((slide) => (
-            <div key={slide.key} className="shrink-0" style={{ width: width || '100%' }}>
+          {slides.map((slide, i) => (
+            // La clave cambia al activarse la página: el gráfico se remonta y
+            // repite su animación de llenado cada vez que se cambia de vista.
+            <div
+              key={i === index ? `${slide.key}--active` : slide.key}
+              className="shrink-0"
+              style={{ width: width || '100%' }}
+            >
               {slide.content}
             </div>
           ))}

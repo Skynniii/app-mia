@@ -2,44 +2,30 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import type { Activity, Habit, HabitOccurrence } from '../../types';
 import { useBackHandler } from '../../hooks/useBackHandler';
-import { HABIT_DAY_LETTERS, WEEK_ORDER, dayNameOfKey, habitState, habitVisual } from '../../utils/habits';
+import { HABIT_DAY_LETTERS, WEEK_ORDER, habitState, habitVisual } from '../../utils/habits';
 import { ActivityIcon } from '../ui/ActivityIcon';
 import { BackButton, DETAIL_HEADER_TOP } from '../ui/DetailScreen';
-import { HabitWeekGrid } from './HabitWeekGrid';
+import { HabitConsistencyGraph } from './HabitConsistencyGraph';
 
 interface Props {
   habit: Habit;
   occurrences: HabitOccurrence[];
   activities: Activity[];
   today: string;
-  weekStart: Date;
   onBack: () => void;
   onSave: (updates: Partial<Habit>) => void;
   onDelete: () => void;
   onEdit: () => void;
 }
 
-const STATUS_TEXT: Record<HabitOccurrence['status'], string> = {
-  completed: 'Cumplido',
-  pending: 'Pendiente',
-  missed: 'Perdido',
-};
-
-/** Vista de un hábito: estado de hoy, programación, obligación e historial. */
+/** Vista de un hábito: estado de hoy, programación, consistencia y acciones. */
 export function HabitDetailModal({
-  habit, occurrences, activities, today, weekStart, onBack, onSave, onDelete, onEdit,
+  habit, occurrences, activities, today, onBack, onSave, onDelete, onEdit,
 }: Props) {
   useBackHandler(true, onBack);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const activity = activities.find((a) => a.id === habit.activityId);
   const { color, icon } = habitVisual(habit, activities);
   const state = habitState(habit, occurrences, today);
-  const chosenTask = habit.taskId ? habit.taskId : undefined;
-
-  const mine = occurrences
-    .filter((o) => o.habitId === habit.id)
-    .sort((a, b) => (a.date < b.date ? 1 : -1))
-    .slice(0, 12);
 
   const toggleDay = (day: number) => {
     const days = habit.daysOfWeek.includes(day)
@@ -50,18 +36,9 @@ export function HabitDetailModal({
   };
 
   const headline =
-    state.kind === 'done' ? '¡Excelente, buen trabajo!'
-      : state.kind === 'pending' ? (state.todayScheduled ? 'Hoy toca' : 'Nada para hoy')
+    state.kind === 'done' ? '¡Completado, buen trabajo!'
+      : state.kind === 'pending' ? 'Pendiente para hoy'
         : 'Nada para hoy';
-
-  const detail =
-    state.kind === 'done'
-      ? `Hábito completado${state.next ? ` · Siguiente día: ${dayNameOfKey(state.next)}` : ''}`
-      : state.kind === 'pending'
-        ? (state.since === today
-          ? 'Tienes la obligación de hoy pendiente'
-          : `Pendiente desde el ${dayNameOfKey(state.since)}`)
-        : (state.next ? `Siguiente día: ${dayNameOfKey(state.next)}` : 'Sin próximos días programados');
 
   return (
     <motion.div
@@ -109,10 +86,7 @@ export function HabitDetailModal({
               <path d="M5 13l4 4L19 7" />
             </svg>
           </div>
-          <div className="flex-1 min-w-0">
-            <p className={`text-[15px] font-bold m-0 ${state.kind === 'done' ? 'text-[#1f8f57]' : 'text-[#333]'}`}>{headline}</p>
-            <p className={`text-[12px] m-0 mt-0.5 ${state.kind === 'done' ? 'text-[#4a9d73]' : 'text-[#999]'}`}>{detail}</p>
-          </div>
+          <p className={`text-[15px] font-bold m-0 ${state.kind === 'done' ? 'text-[#1f8f57]' : 'text-[#333]'}`}>{headline}</p>
         </div>
 
         {/* Programación */}
@@ -137,54 +111,13 @@ export function HabitDetailModal({
           </div>
         </div>
 
-        {/* Obligación del día */}
-        <div className="bg-white rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff] overflow-hidden">
-          <div className="flex items-center justify-between px-4 pt-4 pb-2">
-            <p className="eyebrow m-0">Obligación</p>
-            <button onClick={onEdit} className="text-[13px] font-semibold text-[#7f70ff] bg-transparent border-none cursor-pointer">
-              Cambiar
-            </button>
-          </div>
-          <p className="text-[14px] font-medium text-[#333] m-0 px-4 pb-4">
-            {chosenTask
-              ? 'Avance de la tarea elegida'
-              : activity
-                ? `Tarea-actividad de ${activity.name}`
-                : 'Tarea propia del hábito'}
-          </p>
-        </div>
-
-        {/* Cuadritos de la semana */}
-        <div className="bg-white p-4 rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff]">
-          <p className="eyebrow m-0 mb-3">Semana</p>
-          <HabitWeekGrid
-            habits={[habit]}
-            occurrences={occurrences}
-            activities={activities}
-            weekStart={weekStart}
-            today={today}
-          />
-        </div>
-
-        {/* Historial */}
-        <div className="bg-white rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff] overflow-hidden">
-          <p className="eyebrow m-0 px-4 pt-4 pb-2">Historial</p>
-          {mine.length === 0 ? (
-            <p className="text-[13px] text-[#999] m-0 px-4 pb-4">Todavía no hay días registrados.</p>
-          ) : (
-            mine.map((occ, i) => (
-              <div key={occ.id} className={`flex items-center justify-between px-4 py-3 ${i > 0 ? 'border-t border-[#f2f2f2]' : ''}`}>
-                <span className="text-[13px] text-[#555] capitalize">{dayNameOfKey(occ.date)} {occ.date.slice(8)}</span>
-                <span
-                  className="text-[12px] font-semibold"
-                  style={{ color: occ.status === 'completed' ? '#34c77b' : occ.status === 'pending' ? color : '#b0b0bb' }}
-                >
-                  {STATUS_TEXT[occ.status]}
-                </span>
-              </div>
-            ))
-          )}
-        </div>
+        {/* Consistencia desde la creación */}
+        <HabitConsistencyGraph
+          habit={habit}
+          occurrences={occurrences}
+          activities={activities}
+          today={today}
+        />
 
         {/* Acciones */}
         <div className="flex flex-col gap-2">

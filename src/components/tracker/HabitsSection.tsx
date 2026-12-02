@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import type { Activity, Habit, HabitOccurrence } from '../../types';
-import { dayNameOfKey, habitState, habitVisual } from '../../utils/habits';
+import type { Activity, Habit, HabitOccurrence, TimeSession } from '../../types';
+import { habitState, habitVisual } from '../../utils/habits';
 import { ActivityIcon } from '../ui/ActivityIcon';
 import { HabitWeekGrid } from './HabitWeekGrid';
 
@@ -8,6 +8,8 @@ interface Props {
   habits: Habit[];
   occurrences: HabitOccurrence[];
   activities: Activity[];
+  /** Registros de la semana mostrada. */
+  sessions: TimeSession[];
   /** Lunes 00:00 de la semana mostrada. */
   weekStart: Date;
   today: string;
@@ -23,11 +25,11 @@ const CheckIcon = ({ color }: { color: string }) => (
 );
 
 /**
- * Bloque de hábitos del Tracker: primero los de actividad (con su ícono) y
- * después los independientes (con el check), más los cuadritos de la semana.
+ * Bloque de hábitos del Tracker: primero los cuadritos de la semana y después
+ * los hábitos (los de actividad con su ícono y luego los independientes).
  */
 export function HabitsSection({
-  habits, occurrences, activities, weekStart, today, onOpenHabit, onCreateHabit,
+  habits, occurrences, activities, sessions, weekStart, today, onOpenHabit, onCreateHabit,
 }: Props) {
   const ordered = useMemo(() => {
     const withActivity = habits
@@ -66,16 +68,28 @@ export function HabitsSection({
         </div>
       ) : (
         <>
+          <div className="bg-white p-4 rounded-[16px] shadow-[6px_6px_12px_#e6e6e6,-6px_-6px_12px_#ffffff]">
+            <HabitWeekGrid
+              habits={ordered}
+              occurrences={occurrences}
+              activities={activities}
+              sessions={sessions}
+              weekStart={weekStart}
+              today={today}
+              onOpenHabit={onOpenHabit}
+            />
+          </div>
+
           <div className="flex flex-col gap-3">
             {ordered.map((habit) => {
               const { color, icon } = habitVisual(habit, activities);
               const state = habitState(habit, occurrences, today);
               const line =
                 state.kind === 'done'
-                  ? `¡Excelente! · Siguiente: ${state.next ? dayNameOfKey(state.next) : 'sin días'}`
+                  ? '¡Completado, buen trabajo!'
                   : state.kind === 'pending'
-                    ? (state.todayScheduled ? 'Pendiente para hoy' : `Atrasado desde el ${dayNameOfKey(state.since)}`)
-                    : (state.next ? `Nada para hoy · Siguiente: ${dayNameOfKey(state.next)}` : 'Nada para hoy');
+                    ? 'Pendiente para hoy'
+                    : 'Nada para hoy';
               return (
                 <button
                   key={habit.id}
@@ -110,17 +124,6 @@ export function HabitsSection({
                 </button>
               );
             })}
-          </div>
-
-          <div className="bg-white p-4 rounded-[16px] shadow-[6px_6px_12px_#e6e6e6,-6px_-6px_12px_#ffffff]">
-            <HabitWeekGrid
-              habits={ordered}
-              occurrences={occurrences}
-              activities={activities}
-              weekStart={weekStart}
-              today={today}
-              onOpenHabit={onOpenHabit}
-            />
           </div>
         </>
       )}

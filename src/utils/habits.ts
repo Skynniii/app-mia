@@ -145,11 +145,21 @@ export async function reconcileHabits(uid: string): Promise<void> {
     }
   }
 
+  const activities = read<Activity>(uid, 'activities');
   for (const habit of habits) {
     if (!habit.taskId) continue;
     const task = tasks.find((t) => t.id === habit.taskId);
     if (!task || task.completed) {
-      await updateDoc(habitRef(uid, habit.id), { taskId: deleteField(), updatedAt: now });
+      // Al completarse la tarea, el hábito vuelve a ser el de su actividad
+      // (toma su nombre) y queda libre para vincular otra tarea.
+      const activity = habit.activityId
+        ? activities.find((a) => a.id === habit.activityId)
+        : undefined;
+      await updateDoc(habitRef(uid, habit.id), {
+        taskId: deleteField(),
+        ...(activity ? { name: activity.name, activityOnly: true } : {}),
+        updatedAt: now,
+      });
     }
   }
 }

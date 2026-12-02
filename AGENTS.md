@@ -245,9 +245,11 @@ secrets. There are no `import.meta.env.*` reads anywhere in `src/`.
   elegida del hábito, el vínculo se libera (se borra `taskId`).
 - Una tarea-actividad se completa al retirarse: `TimeTracker` llama a
   `completeHabitOccurrenceForTask` antes de borrarla.
-- UI: `HabitsSection` debajo de Actividades en Tracker (tarjetas + cuadritos
-  `HabitWeekGrid`), `ActivityHabitsCard` debajo de la meta en la vista de la
-  actividad, `HabitDetailModal` para estado/programación/historial,
+- UI: `HabitsSection` debajo de Actividades en Tracker (cuadritos
+  `HabitWeekGrid` arriba y tarjetas de hábitos debajo), `ActivityHabitsCard`
+  debajo de la meta en la vista de la actividad, `HabitDetailModal` para
+  estado/programación/consistencia (`HabitConsistencyGraph`, que empieza en la
+  fecha de creación y cubre como mucho el último año),
   `NewHabitModal` para crear o editar y `TrackerQuickAdd` en el botón + del
   Tracker (elegir actividad o hábito; sin botón Cancelar).
 - `NewHabitModal`: el título es el único campo de texto ("¿Qué hábito quieres

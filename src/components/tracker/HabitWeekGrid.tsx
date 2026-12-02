@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { Activity, Habit, HabitOccurrence } from '../../types';
+import type { Activity, Habit, HabitOccurrence, TimeSession } from '../../types';
 import { isoToDateKey } from '../../hooks/useTimeTracker';
 import { habitCellStatus, habitVisual } from '../../utils/habits';
 import { hexToRgba } from './trackerUtils';
@@ -9,6 +9,8 @@ interface Props {
   habits: Habit[];
   occurrences: HabitOccurrence[];
   activities: Activity[];
+  /** Registros de la semana: dan el nivel de intensidad de los días cumplidos. */
+  sessions?: TimeSession[];
   /** Lunes 00:00 de la semana mostrada. */
   weekStart: Date;
   today: string;
@@ -17,10 +19,13 @@ interface Props {
 
 const DAY_LETTERS = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'];
 const EMPTY_CELL = '#f2f1f6';
-const MISSED_CELL = '#ffe6e6';
 
-/** Cuadritos de la semana: una fila por hábito y una columna por día. */
-export function HabitWeekGrid({ habits, occurrences, activities, weekStart, today, onOpenHabit }: Props) {
+/**
+ * Cuadritos de la semana: una fila por hábito y una columna por día. Los días
+ * programados solo llevan el borde del color del hábito; al cumplirse se
+ * rellenan (más intenso si hubo tiempo registrado) con un check en el centro.
+ */
+export function HabitWeekGrid({ habits, occurrences, activities, sessions, weekStart, today, onOpenHabit }: Props) {
   const days = useMemo(
     () => Array.from({ length: 7 }, (_, i) => {
       const d = new Date(weekStart);
@@ -34,6 +39,17 @@ export function HabitWeekGrid({ habits, occurrences, activities, weekStart, toda
     [weekStart, today],
   );
 
+  // Minutos registrados por actividad y día (para el nivel de intensidad)
+  const minutesByActivity = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const s of sessions ?? []) {
+      if (!s.activityId) continue;
+      const key = `${s.activityId}_${isoToDateKey(s.startTime)}`;
+      map.set(key, (map.get(key) ?? 0) + s.duration / 60);
+    }
+    return map;
+  }, [sessions]);
+
   if (habits.length === 0) return null;
 
   return (
@@ -45,7 +61,9 @@ export function HabitWeekGrid({ habits, occurrences, activities, weekStart, toda
             <span className={`text-[12px] font-bold tabular-nums leading-none ${d.isToday ? 'text-[#7f70ff]' : 'text-[#333]'}`}>
               {d.number}
             </span>
-            <span className="text-[9px] font-semibold text-[#a0a0a0] leading-none">{DAY_LETTERS[i]}</span>
+            <span className={`text-[9px] font-semibold leading-none ${d.isToday ? 'text-[#7f70ff]' : 'text-[#a0a0a0]'}`}>
+              {DAY_LETTERS[i]}
+            </span>
           </div>
         ))}
       </div>
@@ -66,26 +84,37 @@ export function HabitWeekGrid({ habits, occurrences, activities, weekStart, toda
             </span>
             {days.map((d) => {
               const status = habitCellStatus(habit, occurrences, d.dateKey, today);
-              const background =
-                status === 'done' ? color
-                  : status === 'pending' ? hexToRgba(color, 0.28)
-                    : status === 'scheduled' ? hexToRgba(color, 0.1)
-                      : status === 'missed' ? MISSED_CELL
-                        : EMPTY_CELL;
+              const minutes = habit.activityId
+                ? minutesByActivity.get(`${habit.activityId}_${d.dateKey}`) ?? 0
+                : 0;
+              const fillAlpha = minutes > 0 ? 0.7 + 0.3 * Math.min(1, minutes / 45) : 0.45;
+
+              const style =
+                status === 'done'
+                  ? { background: hexToRgba(color, fillAlpha) }
+                  : status === 'none'
+                    ? { background: EMPTY_CELL }
+                    : {
+                      background: '#ffffff',
+                      boxShadow: `inset 0 0 0 1.6px ${status === 'pending' ? color : hexToRgba(color, status === 'missed' ? 0.45 : 0.3)}`,
+                    };
+
               return (
                 <div
                   key={d.dateKey}
                   className="flex-1 h-[34px] rounded-[9px] flex items-center justify-center"
-                  style={{
-                    background,
-                    boxShadow: status === 'pending' ? `inset 0 0 0 1.5px ${color}` : undefined,
-                  }}
+                  style={style}
                   title={`${habit.name} · ${d.number}: ${STATUS_LABELS[status]}`}
                 >
                   {status === 'done' && (
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M5 13l4 4L19 7" />
-                    </svg>
+                    <span
+                      className="w-[19px] h-[19px] rounded-full flex items-center justify-center"
+                      style={{ background: 'rgba(255,255,255,0.95)' }}
+                    >
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M5 13l4 4L19 7" />
+                      </svg>
+                    </span>
                   )}
                 </div>
               );

@@ -37,7 +37,6 @@ interface Props {
   occurrences: HabitOccurrence[];
   activities: Activity[];
   today: string;
-  weekStart: Date;
   onAddHabit: (data: HabitInput) => void;
   onUpdateHabit: (id: string, updates: Partial<Habit>) => void;
   onDeleteHabit: (id: string) => void;
@@ -54,7 +53,7 @@ const TABS: { key: Tab; label: string }[] = [
 
 export function ActivityDetailModal({
   activity, sessions, tasks, lists, onBack, onUpdateActivity, onDeleteActivity, onToggleTask, onNavigate,
-  habits, occurrences, activities, today, weekStart, onAddHabit, onUpdateHabit, onDeleteHabit,
+  habits, occurrences, activities, today, onAddHabit, onUpdateHabit, onDeleteHabit,
 }: Props) {
   useBackHandler(true, onBack);
   const { settings } = useSettings();
@@ -224,7 +223,6 @@ export function ActivityDetailModal({
                   activities={activities}
                   tasks={tasks}
                   today={today}
-                  weekStart={weekStart}
                   onAdd={onAddHabit}
                   onUpdate={onUpdateHabit}
                   onDelete={onDeleteHabit}

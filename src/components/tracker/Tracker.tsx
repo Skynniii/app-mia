@@ -140,11 +140,14 @@ export function Tracker({ onMenuClick, onOpenAccount, onNavigate }: Props) {
               {
                 key: 'total',
                 label: 'Tiempo por actividad',
+                title: 'Tiempo registrado',
+                muted: true,
                 content: <WeeklyCircularChart activityStats={allStats} totalSeconds={totalSeconds} />,
               },
               {
                 key: 'semana',
                 label: 'Tiempo por día',
+                title: 'Tiempo registrado por días',
                 content: <WeekActivityBarChart sessions={weekSessions} activities={activities} weekStart={weekRange.start} />,
               },
             ]}
@@ -177,6 +180,7 @@ export function Tracker({ onMenuClick, onOpenAccount, onNavigate }: Props) {
             habits={habits}
             occurrences={occurrences}
             activities={activities}
+            sessions={weekSessions}
             weekStart={weekRange.start}
             today={today}
             onOpenHabit={(habit) => setOpenHabitId(habit.id)}
@@ -202,7 +206,6 @@ export function Tracker({ onMenuClick, onOpenAccount, onNavigate }: Props) {
             occurrences={occurrences}
             activities={activities}
             today={today}
-            weekStart={weekRange.start}
             onAddHabit={addHabit}
             onUpdateHabit={updateHabit}
             onDeleteHabit={deleteHabit}
@@ -218,7 +221,6 @@ export function Tracker({ onMenuClick, onOpenAccount, onNavigate }: Props) {
             occurrences={occurrences}
             activities={activities}
             today={today}
-            weekStart={weekRange.start}
             onBack={() => setOpenHabitId(null)}
             onSave={(updates) => updateHabit(openHabit.id, updates)}
             onDelete={() => { deleteHabit(openHabit.id); setOpenHabitId(null); }}

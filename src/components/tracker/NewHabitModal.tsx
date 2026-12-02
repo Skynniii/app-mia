@@ -67,7 +67,10 @@ function HabitForm({ habit, defaultActivityId, lockActivity, activities, tasks, 
   /** Hábito sin título propio: sus días crean tareas-actividad. */
   const [activityOnly, setActivityOnly] = useState(habit?.activityOnly ?? false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  /** Hoja abierta con la biblioteca de íconos o la paleta de colores. */
+  const [sheet, setSheet] = useState<'icon' | 'color' | null>(null);
   useBackHandler(pickerOpen, () => setPickerOpen(false));
+  useBackHandler(sheet !== null, () => setSheet(null));
 
   const activity = activities.find((a) => a.id === activityId);
   const pickedTask = taskId ? tasks.find((t) => t.id === taskId) : undefined;
@@ -79,7 +82,6 @@ function HabitForm({ habit, defaultActivityId, lockActivity, activities, tasks, 
   );
 
   // Con actividad elegida, ícono y color salen de ella.
-  const shownIcon = activity?.icon ?? icon;
   const shownColor = activity?.color ?? color;
 
   const eligibleTasks = useMemo(
@@ -134,17 +136,37 @@ function HabitForm({ habit, defaultActivityId, lockActivity, activities, tasks, 
           autoFocus={!habit}
           className="w-full bg-[#f7f6f9] rounded-xl border-none py-2.5 pl-3.5 pr-11 text-[15px] text-[#333] placeholder:text-[#aaa] outline-none shadow-[inset_2px_2px_5px_#e6e6e6,inset_-2px_-2px_5px_#ffffff]"
         />
-        {!name.trim() && (
+        <button
+          type="button"
+          onClick={() => setPickerOpen(true)}
+          title={pickedTask ? `Tarea: ${pickedTask.title}` : 'Vincular una tarea'}
+          className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-transparent border-none cursor-pointer text-[#999] hover:bg-[#f0f0f5] transition-colors"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="7" y1="17" x2="17" y2="7" /><polyline points="9 7 17 7 17 15" /></svg>
+        </button>
+      </div>
+
+      {!activityId && (
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
-            onClick={() => setPickerOpen(true)}
-            title="Traer una tarea"
-            className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-transparent border-none cursor-pointer text-[#999] hover:bg-[#f0f0f5] transition-colors"
+            onClick={() => setSheet('icon')}
+            aria-label="Elegir ícono"
+            className="w-11 h-11 rounded-full flex items-center justify-center border-none cursor-pointer transition-transform active:scale-95"
+            style={{ background: `${color}18`, boxShadow: `inset 0 0 0 1.5px ${color}40` }}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="7" y1="17" x2="17" y2="7" /><polyline points="9 7 17 7 17 15" /></svg>
+            <ActivityIcon icon={icon} color={color} size={22} />
           </button>
-        )}
-      </div>
+          <button
+            type="button"
+            onClick={() => setSheet('color')}
+            aria-label="Elegir color"
+            className="w-11 h-11 rounded-full border-none cursor-pointer transition-transform active:scale-95"
+            style={{ background: color, boxShadow: '0 0 0 2px #fff, 0 0 0 3.5px #e6e4ef' }}
+          />
+          <span className="text-[12px] text-[#a0a0a0]">Ícono y color</span>
+        </div>
+      )}
 
       <div className="flex flex-col gap-2">
         <span className="eyebrow">Días</span>
@@ -199,41 +221,54 @@ function HabitForm({ habit, defaultActivityId, lockActivity, activities, tasks, 
         </div>
       )}
 
-      {!activityId && (
-        <>
-          <div className="flex flex-col gap-2">
-            <span className="eyebrow">Color</span>
-            <div className="flex flex-wrap gap-2.5">
-              {colorOptions.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setColor(c)}
-                  aria-label={`Color ${c}`}
-                  aria-pressed={color === c}
-                  className="w-8 h-8 rounded-full border-none cursor-pointer flex items-center justify-center transition-transform"
-                  style={{
-                    background: c,
-                    transform: color === c ? 'scale(1.12)' : undefined,
-                    boxShadow: color === c ? `0 0 0 2.5px #fff, 0 0 0 4.5px ${c}` : undefined,
-                  }}
-                >
-                  {color === c && (
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M20 6L9 17l-5-5" />
-                    </svg>
-                  )}
-                </button>
-              ))}
-            </div>
+      {/* Biblioteca de íconos y paleta de colores */}
+      <AnimatePresence>
+        {sheet && (
+          <div
+            className="fixed inset-0 bg-black/40 z-[10000] flex items-end justify-center"
+            onClick={(e) => { e.stopPropagation(); setSheet(null); }}
+          >
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[420px] bg-white rounded-t-[28px] p-5 pb-7 shadow-[0_-10px_40px_rgba(0,0,0,0.15)] max-h-[70vh] overflow-y-auto no-scrollbar"
+            >
+              <div className="w-10 h-1.5 rounded-full bg-[#e0e0e0] mx-auto mb-4" />
+              <p className="text-[16px] font-bold text-[#333] m-0 mb-3">{sheet === 'icon' ? 'Ícono' : 'Color'}</p>
+              {sheet === 'icon' ? (
+                <ActivityIconPicker value={icon} color={color} onChange={(v) => { setIcon(v); setSheet(null); }} />
+              ) : (
+                <div className="grid grid-cols-4 gap-3 place-items-center">
+                  {colorOptions.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => { setColor(c); setSheet(null); }}
+                      aria-label={`Color ${c}`}
+                      aria-pressed={color === c}
+                      className="w-11 h-11 rounded-full border-none cursor-pointer flex items-center justify-center transition-transform active:scale-95"
+                      style={{
+                        background: c,
+                        transform: color === c ? 'scale(1.1)' : undefined,
+                        boxShadow: color === c ? `0 0 0 2.5px #fff, 0 0 0 4.5px ${c}` : undefined,
+                      }}
+                    >
+                      {color === c && (
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M20 6L9 17l-5-5" />
+                        </svg>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </motion.div>
           </div>
-
-          <div className="flex flex-col gap-2">
-            <span className="eyebrow">Ícono</span>
-            <ActivityIconPicker value={icon} color={color} onChange={setIcon} />
-          </div>
-        </>
-      )}
+        )}
+      </AnimatePresence>
 
       <div className="flex gap-3">
         <button

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import type { Activity, Habit, HabitOccurrence, Task } from '../../types';
 import type { HabitInput } from '../../hooks/useHabits';
-import { dayNameOfKey, habitState } from '../../utils/habits';
+import { habitState } from '../../utils/habits';
 import { ActivityIcon } from '../ui/ActivityIcon';
 import { NewHabitModal } from './NewHabitModal';
 import { HabitDetailModal } from './HabitDetailModal';
@@ -14,7 +14,6 @@ interface Props {
   activities: Activity[];
   tasks: Task[];
   today: string;
-  weekStart: Date;
   onAdd: (data: HabitInput) => void;
   onUpdate: (id: string, updates: Partial<Habit>) => void;
   onDelete: (id: string) => void;
@@ -22,7 +21,7 @@ interface Props {
 
 /** Hábitos de una actividad, debajo de su tarjeta de meta. */
 export function ActivityHabitsCard({
-  activity, habits, occurrences, activities, tasks, today, weekStart, onAdd, onUpdate, onDelete,
+  activity, habits, occurrences, activities, tasks, today, onAdd, onUpdate, onDelete,
 }: Props) {
   const [showNew, setShowNew] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -54,10 +53,10 @@ export function ActivityHabitsCard({
               const state = habitState(habit, occurrences, today);
               const line =
                 state.kind === 'done'
-                  ? `¡Excelente! · Siguiente: ${state.next ? dayNameOfKey(state.next) : 'sin días'}`
+                  ? '¡Completado, buen trabajo!'
                   : state.kind === 'pending'
-                    ? (state.todayScheduled ? 'Pendiente para hoy' : `Atrasado desde el ${dayNameOfKey(state.since)}`)
-                    : (state.next ? `Nada para hoy · Siguiente: ${dayNameOfKey(state.next)}` : 'Nada para hoy');
+                    ? 'Pendiente para hoy'
+                    : 'Nada para hoy';
               return (
                 <button
                   key={habit.id}
@@ -91,7 +90,6 @@ export function ActivityHabitsCard({
             occurrences={occurrences}
             activities={activities}
             today={today}
-            weekStart={weekStart}
             onBack={() => setOpenId(null)}
             onSave={(updates) => onUpdate(openHabit.id, updates)}
             onDelete={() => { onDelete(openHabit.id); setOpenId(null); }}
