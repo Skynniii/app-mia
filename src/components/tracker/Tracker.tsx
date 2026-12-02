@@ -6,6 +6,7 @@ import { useActivities } from '../../hooks/useActivities';
 import { useFirestoreCollection } from '../../hooks/useFirestoreCollection';
 import { SectionHeader } from '../ui/SectionHeader';
 import { WeeklyCircularChart } from './WeeklyCircularChart';
+import { WeekActivityHeatmap } from './WeekActivityHeatmap';
 import { ActivityStatCard } from './ActivityStatCard';
 import { ActivityDetailModal } from './ActivityDetailModal';
 import { NewActivityModal } from './NewActivityModal';
@@ -123,6 +124,9 @@ export function Tracker({ onMenuClick, onOpenAccount, onNavigate }: Props) {
           {/* Gráfico circular del tiempo semanal */}
           <WeeklyCircularChart activityStats={allStats} totalSeconds={totalSeconds} />
 
+          {/* Cuadrícula de actividades por día de la semana */}
+          <WeekActivityHeatmap sessions={weekSessions} activities={activities} weekStart={weekRange.start} />
+
           {/* Separador */}
           <div className="flex items-center gap-3">
             <div className="flex-1 h-px bg-[#eceaf3]" />
@@ -152,7 +156,6 @@ export function Tracker({ onMenuClick, onOpenAccount, onNavigate }: Props) {
           <ActivityDetailModal
             key={selectedActivity.activity.id}
             activity={selectedActivity.activity}
-            stat={selectedActivity}
             sessions={sessions}
             tasks={tasks}
             lists={lists}

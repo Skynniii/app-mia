@@ -56,10 +56,17 @@ export interface TaskList {
   activityId?: string;             // actividad vinculada: toda tarea de esta lista pertenece a esta actividad
 }
 
+/** Meta de tiempo de una actividad: objetivo y cada cuánto se repite. */
+export interface ActivityGoal {
+  targetSeconds: number;
+  period: 'day' | 'week' | 'month';
+}
+
 export interface Activity {
   id: string;
   name: string;
   color: string;
+  goal?: ActivityGoal;
   updatedAt?: string;
 }
 

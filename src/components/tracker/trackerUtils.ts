@@ -1,4 +1,4 @@
-import type { Activity, TimeSession, Task } from '../../types';
+import type { Activity, ActivityGoal, TimeSession, Task } from '../../types';
 import { todayKey, isoToDateKey, dayLabel } from '../../hooks/useTimeTracker';
 
 export type Period = 'today' | 'week' | 'month';
@@ -256,6 +256,29 @@ export function getConsistencyData(sessions: TimeSession[], activityId: string):
   return days;
 }
 
+// ===== Metas de actividad =====
+
+export const GOAL_PERIOD_LABELS: Record<ActivityGoal['period'], string> = {
+  day: 'Diaria',
+  week: 'Semanal',
+  month: 'Mensual',
+};
+
+/** Inicio del período de la meta en curso (hoy, esta semana o este mes). */
+export function goalPeriodStart(period: ActivityGoal['period']): Date {
+  const now = new Date();
+  if (period === 'day') return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (period === 'week') {
+    const day = now.getDay();
+    const diff = day === 0 ? -6 : 1 - day;
+    const monday = new Date(now);
+    monday.setDate(now.getDate() + diff);
+    monday.setHours(0, 0, 0, 0);
+    return monday;
+  }
+  return new Date(now.getFullYear(), now.getMonth(), 1);
+}
+
 export function hexToRgba(hex: string, alpha: number): string {
   const r = parseInt(hex.slice(1, 3), 16);
   const g = parseInt(hex.slice(3, 5), 16);
@@ -337,6 +360,7 @@ export function getTimeByTasks(sessions: TimeSession[], tasks: Task[], activityI
     taskName, totalSeconds: data.totalSeconds, lastSessionDate: data.lastSessionDate,
   }));
 
-  result.sort((a, b) => new Date(b.lastSessionDate).getTime() - new Date(a.lastSessionDate).getTime());
+  // De la tarea con más tiempo registrado a la que menos.
+  result.sort((a, b) => b.totalSeconds - a.totalSeconds);
   return result;
 }

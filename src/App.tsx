@@ -5,7 +5,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { SettingsProvider, useSettings } from './context/SettingsContext';
 import { DeviceCapabilityProvider } from './context/DeviceCapabilityContext';
 import { migrateToSubcollections } from './hooks/useFirestoreCollection';
-import { resetCollectionStores } from './hooks/collectionStore';
+import { getCollectionStore, resetCollectionStores } from './hooks/collectionStore';
 import { NavegacionBar } from './components/navegacion/NavegacionBar';
 import { SyncStatusPill } from './components/ui/SyncStatusPill';
 import { LoginScreen } from './components/ui/LoginScreen';
@@ -22,10 +22,20 @@ const AccountPage = lazy(() => import('./components/ui/AccountPage').then(m => (
 
 function ViewLoader() {
   return (
-    <div className="w-full h-full flex items-center justify-center">
+    <div className="w-full h-full flex items-center justify-center bg-[#f7f6f9]">
       <span className="w-7 h-7 border-2 border-[#7f70ff] border-t-transparent rounded-full animate-spin" />
     </div>
   );
+}
+
+// Precarga de las secciones en segundo plano: cuando el usuario cambia de
+// pestaña el módulo ya está descargado y la sección aparece enseguida, sin el
+// hueco de carga después de la animación de salida.
+function preloadViews() {
+  void import('./components/timer/TimeTracker');
+  void import('./components/tareas/TareasDashboard');
+  void import('./components/tracker/Tracker');
+  void import('./components/calendar/CalendarView');
 }
 
 
@@ -42,6 +52,26 @@ function AppContent() {
   // Botón atrás de Android: cierra la pantalla o modal abiertos en lugar de
   // salir de la aplicación directamente.
   useEffect(() => { initBackButton(); }, []);
+
+  // Con la sesión abierta se descargan todas las secciones en segundo plano.
+  useEffect(() => {
+    if (!user?.uid) return;
+    // Datos en segundo plano: las colecciones se suscriben una sola vez (las
+    // comparte collectionStore), así cada sección abre con sus datos listos y
+    // sin el hueco de carga después de la animación.
+    ['tasks', 'taskLists', 'activities', 'timeSessions', 'calendarEvents']
+      .forEach((name) => getCollectionStore(user.uid, name));
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (cb: () => void) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (idleWindow.requestIdleCallback) {
+      const id = idleWindow.requestIdleCallback(preloadViews);
+      return () => idleWindow.cancelIdleCallback?.(id);
+    }
+    const timer = setTimeout(preloadViews, 300);
+    return () => clearTimeout(timer);
+  }, [user?.uid]);
 
   // Sincronización: la resuelve Firestore (caché persistente + listeners en
   // tiempo real). Aquí solo se hace la migración one-time del formato antiguo
