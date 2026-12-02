@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import type { Activity, Task, TaskList } from '../../types';
 import { sortListsForDisplay } from '../../utils/listOrder';
 import { useBackHandler } from '../../hooks/useBackHandler';
+import { ActivityIcon } from '../ui/ActivityIcon';
 
 interface Props {
   isOpen: boolean;
@@ -126,7 +127,7 @@ export function SourcePickerModal({
                       onClick={() => { onSelectActivity(act.id); onClose(); }}
                       className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-[#f4f4f6] transition-colors flex items-center gap-3"
                     >
-                      <span className="w-4 h-4 rounded-full shrink-0" style={{ background: act.color }} />
+                      <ActivityIcon icon={act.icon} color={act.color} size={20} className="shrink-0" />
                       <span className={`text-[14px] truncate ${selectedActivityId === act.id ? 'text-[#7f70ff] font-semibold' : 'text-[#333]'}`}>{act.name}</span>
                       {selectedActivityId === act.id && (
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7f70ff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="ml-auto shrink-0"><polyline points="20 6 9 17 4 12" /></svg>

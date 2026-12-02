@@ -6,6 +6,7 @@ import { useDeviceCapability } from '../../context/DeviceCapabilityContext';
 import { useSettings } from '../../context/SettingsContext';
 import { formatClockDate } from '../../utils/timeFormat';
 import { SessionModeIcon } from './SessionModeIcon';
+import { ActivityIcon } from '../ui/ActivityIcon';
 
 interface Props {
   entries: TimeSession[];
@@ -113,7 +114,12 @@ export function TodaySummary({ entries, activities, liveElapsed, isRunning, live
                     <div className="flex flex-col gap-1.5">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: g.color }} />
+                          <ActivityIcon
+                            icon={g.activityId === '__none__' ? undefined : activities.find((a) => a.id === g.activityId)?.icon}
+                            color={g.color}
+                            size={16}
+                            className="shrink-0"
+                          />
                           <span className="text-[13px] font-semibold text-[#555]">{g.activityName}</span>
                         </div>
                         <span className="text-[13px] font-semibold text-[#777] tabular-nums">{formatElapsed(g.totalSeconds)}</span>

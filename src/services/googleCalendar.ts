@@ -121,7 +121,11 @@ export async function fetchGoogleCalendar(link: GoogleCalendarLink): Promise<{
   return { name, kind, occurrences: expandIcs(parsed.events, from, to) };
 }
 
-/** Convierte las ocurrencias del ICS en eventos de la app (documentos de calendarEvents). */
+/**
+ * Convierte las ocurrencias del ICS en eventos de la app (documentos de
+ * calendarEvents). Se copian como eventos normales: una vez creados se editan y
+ * borran desde la app; el vínculo solo aporta las ocurrencias que aún no existen.
+ */
 export function toCalendarEvents(link: GoogleCalendarLink, occurrences: IcsOccurrence[]): CalendarEvent[] {
   const seen = new Set<string>();
   const out: CalendarEvent[] = [];
@@ -150,7 +154,6 @@ export function toCalendarEvents(link: GoogleCalendarLink, occurrences: IcsOccur
       yearly: occ.yearly || undefined,
       allDay: occ.allDay || undefined,
       holiday: holiday || undefined,
-      source: 'google',
       googleCalendarId: link.id,
       googleUid: occ.uid,
     });

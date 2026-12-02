@@ -141,8 +141,8 @@ export function GoogleCalendarModal({ onClose }: Props) {
         )}
 
         <p className="text-[11.5px] text-[#a5a5b0] mt-5 leading-relaxed">
-          Se actualiza automáticamente cada 6 horas y al abrir el calendario. Los cambios hechos
-          en Google llegan a la app; los eventos importados no se editan aquí.
+          Se actualiza automáticamente cada 6 horas y al abrir el calendario. Los eventos nuevos se
+          copian a la app como eventos y cumpleaños normales: se editan y se borran aquí.
         </p>
       </div>
     </motion.div>

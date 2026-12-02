@@ -184,7 +184,7 @@ export function DayResumen({ date, items, allTasks, allEvents, lists, activities
                 {rows.map((r) => {
                   const content = (
                     <>
-                      <span className="text-[11px] font-semibold text-[#aaa] tabular-nums shrink-0 w-[54px] pt-[1px]">{fmt(r.time)}</span>
+                      <span className="text-[11px] font-semibold text-[#aaa] tabular-nums shrink-0 w-[62px] pt-[1px] whitespace-nowrap text-right">{fmt(r.time)}</span>
                       <span className="shrink-0 flex items-center justify-center w-[18px] h-[18px] mt-[1px]">{r.icon}</span>
                       <div className="flex-1 min-w-0">
                         <p className="text-[13px] font-medium text-[#333] m-0 truncate">{r.title}</p>

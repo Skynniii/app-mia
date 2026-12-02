@@ -5,6 +5,7 @@ import { ModalNeuromorfico } from '../ui/ModalNeuromorfico';
 import { useDeviceCapability } from '../../context/DeviceCapabilityContext';
 import { useBackHandler } from '../../hooks/useBackHandler';
 import { BackButton, DETAIL_HEADER_TOP } from '../ui/DetailScreen';
+import { ActivityIcon, ActivityIconPicker, DEFAULT_ACTIVITY_ICON } from '../ui/ActivityIcon';
 
 interface Props {
   onBack: () => void;
@@ -17,29 +18,33 @@ export function ActivitiesPage({ onBack }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [editColor, setEditColor] = useState('');
+  const [editIcon, setEditIcon] = useState(DEFAULT_ACTIVITY_ICON);
   const [showAdd, setShowAdd] = useState(false);
   const [newName, setNewName] = useState('');
   const [newColor, setNewColor] = useState(ACTIVITY_COLORS[0]);
+  const [newIcon, setNewIcon] = useState(DEFAULT_ACTIVITY_ICON);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
 
-  const startEdit = (id: string, name: string, color: string) => {
+  const startEdit = (id: string, name: string, color: string, icon?: string) => {
     setEditingId(id);
     setEditName(name);
     setEditColor(color);
+    setEditIcon(icon ?? DEFAULT_ACTIVITY_ICON);
   };
 
   const saveEdit = () => {
     if (editName.trim() && editingId) {
-      updateActivity(editingId, { name: editName.trim(), color: editColor });
+      updateActivity(editingId, { name: editName.trim(), color: editColor, icon: editIcon });
     }
     setEditingId(null);
   };
 
   const handleAdd = () => {
     if (newName.trim()) {
-      addActivity(newName, newColor);
+      addActivity(newName, newColor, newIcon);
       setNewName('');
       setNewColor(ACTIVITY_COLORS[0]);
+      setNewIcon(DEFAULT_ACTIVITY_ICON);
       setShowAdd(false);
     }
   };
@@ -91,6 +96,7 @@ export function ActivitiesPage({ onBack }: Props) {
                         />
                       ))}
                     </div>
+                    <ActivityIconPicker value={editIcon} color={editColor} onChange={setEditIcon} />
                     <div className="flex gap-2">
                       <button onClick={() => setEditingId(null)} className="flex-1 py-2.5 rounded-xl text-[14px] font-semibold text-[#777] bg-[#f0f0f0] border-none cursor-pointer">Cancelar</button>
                       <button onClick={saveEdit} className="flex-1 py-2.5 rounded-xl text-[14px] font-semibold text-white bg-[#7f70ff] border-none cursor-pointer">Guardar</button>
@@ -98,9 +104,9 @@ export function ActivitiesPage({ onBack }: Props) {
                   </div>
                 ) : (
                   <div className="flex items-center gap-3">
-                    <span className="w-4 h-4 rounded-full shrink-0" style={{ background: a.color }} />
+                    <ActivityIcon icon={a.icon} color={a.color} size={24} className="shrink-0" />
                     <span className="flex-1 text-[16px] font-medium text-[#333]">{a.name}</span>
-                    <button onClick={() => startEdit(a.id, a.name, a.color)} className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#f0edff] transition-colors border-none bg-transparent cursor-pointer">
+                    <button onClick={() => startEdit(a.id, a.name, a.color, a.icon)} className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#f0edff] transition-colors border-none bg-transparent cursor-pointer">
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#999" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
                     </button>
                     <button onClick={() => setPendingDelete(a.id)} className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#fff5f5] transition-colors border-none bg-transparent cursor-pointer">
@@ -135,6 +141,7 @@ export function ActivitiesPage({ onBack }: Props) {
                     />
                   ))}
                 </div>
+                <ActivityIconPicker value={newIcon} color={newColor} onChange={setNewIcon} />
                 <div className="flex gap-2">
                   <button onClick={() => { setShowAdd(false); setNewName(''); }} className="flex-1 py-2.5 rounded-xl text-[14px] font-semibold text-[#777] bg-[#f0f0f0] border-none cursor-pointer">Cancelar</button>
                   <button onClick={handleAdd} disabled={!newName.trim()} className="flex-1 py-2.5 rounded-xl text-[14px] font-semibold text-white bg-[#7f70ff] border-none cursor-pointer disabled:opacity-40">Crear</button>

@@ -53,7 +53,7 @@ export function WeekHeader({ days, itemsByDate, selectedDate, completedKeys, onO
   const today = dateKey();
 
   return (
-    <div className="grid bg-[#f2f1f6]" style={{ gridTemplateColumns: `40px repeat(${days.length}, minmax(0, 1fr))` }}>
+    <div className="grid bg-[#f2f1f6]" style={{ gridTemplateColumns: `44px repeat(${days.length}, minmax(0, 1fr))` }}>
       <div />
       {days.map((d) => {
         const dt = parseKey(d);

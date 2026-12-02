@@ -27,7 +27,7 @@ export function WeeklyCircularChart({ activityStats, totalSeconds }: Props) {
     });
 
   return (
-    <div className="flex flex-col items-center pt-2">
+    <div className="flex flex-col items-center pt-1">
       <div className="relative" style={{ width: size, height: size }}>
         <svg width={size} height={size} className="-rotate-90">
           {/* Anillo base */}
@@ -39,7 +39,7 @@ export function WeeklyCircularChart({ activityStats, totalSeconds }: Props) {
             stroke="#f0f0f0"
             strokeWidth={stroke}
           />
-          {/* Segmentos por actividad */}
+          {/* Segmentos por actividad: el arco se dibuja de nuevo al abrirse */}
           {segments.map((seg, i) => (
             <motion.circle
               key={seg.stat.activity.id}
@@ -50,11 +50,10 @@ export function WeeklyCircularChart({ activityStats, totalSeconds }: Props) {
               stroke={seg.stat.activity.color}
               strokeWidth={stroke}
               strokeLinecap="butt"
-              strokeDasharray={`${seg.arcLength} ${circumference}`}
+              initial={{ strokeDasharray: `0 ${circumference}`, opacity: 0 }}
+              animate={{ strokeDasharray: `${seg.arcLength} ${circumference}`, opacity: 1 }}
+              transition={{ duration: 0.75, delay: i * 0.08, ease: [0.22, 1, 0.36, 1] }}
               strokeDashoffset={-seg.offset}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.5, delay: i * 0.08 }}
             />
           ))}
         </svg>

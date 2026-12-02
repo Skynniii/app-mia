@@ -5,7 +5,7 @@ import { itemColor, minToHHMM, type CalendarItem } from '../../hooks/useCalendar
 
 const HOUR_H = 42;
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
-const TIME_COL = 40;
+const TIME_COL = 44;
 
 interface Props {
   days: string[];                     // 1 = vista de día, 7 = vista de semana
@@ -88,7 +88,7 @@ export function TimeGrid({ days, itemsByDate, sessionItemsByDate, onSelectItem, 
             className="absolute inset-x-0 grid gap-x-[3px] px-1"
             style={{ top: h * HOUR_H, height: HOUR_H, gridTemplateColumns: colTemplate }}
           >
-            <span className="flex items-start justify-end pr-1.5 pt-[7px] text-[10px] font-semibold text-[#555] tabular-nums">
+            <span className="flex items-start justify-end pr-1 pt-[7px] text-[10px] font-semibold text-[#555] tabular-nums whitespace-nowrap">
               {hourLabel(h)}
             </span>
             {days.map((d) => (

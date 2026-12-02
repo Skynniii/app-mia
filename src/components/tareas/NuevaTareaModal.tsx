@@ -5,6 +5,7 @@ import { CalendarModal } from './CalendarModal';
 import { SourcePickerModal } from './SourcePickerModal';
 import { normalizeUrl } from './LinkPreview';
 import { ActivityPicker } from '../timer/ActivityPicker';
+import { ActivityIcon } from '../ui/ActivityIcon';
 import { useActivities } from '../../hooks/useActivities';
 import { useSettings } from '../../context/SettingsContext';
 import { clampNotes, limitBeforeInput, plainNotesLength, NOTES_MAX_LENGTH } from '../../utils/notesLimit';
@@ -304,7 +305,7 @@ export function NuevaTareaModal({ isOpen, defaultListId, availableLists, allList
                   className={`w-11 h-11 flex-none flex items-center justify-center rounded-full border transition-colors ${activityId ? 'border-[#7f70ff]/30 bg-[#f0edff]' : 'border-[#e8e8ed] bg-[#fcfcfd] text-[#999]'}`}
                   style={activityId ? { color: selectedActivity?.color ?? '#7f70ff' } : undefined}
                 >
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><line x1="7" y1="7" x2="7.01" y2="7" /></svg>
+                  <ActivityIcon icon={selectedActivity?.icon} color={selectedActivity?.color ?? '#999'} size={20} />
                 </button>
                 {fechaLabel && <span className="text-[12px] text-[#6b5cdb] font-medium ml-1 truncate">{fechaLabel}</span>}
               </div>

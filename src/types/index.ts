@@ -17,7 +17,6 @@ export interface RepeatConfig {
   endType: 'never' | 'on' | 'after';
   endDate?: string;
   occurrences?: number;
-  hideUntilNextRepeat?: boolean;
 }
 
 export interface Task {
@@ -38,6 +37,12 @@ export interface Task {
   completedAt?: string;
   subtasks?: SubTask[];
   repeat?: RepeatConfig;
+  /** Día (YYYY-MM-DD) desde el que la ocurrencia programada se hace visible. */
+  hiddenUntil?: string;
+  /** Índice de la ocurrencia dentro de la serie (0 = la original). */
+  repeatCount?: number;
+  /** Id de la tarea completada que programó esta ocurrencia. */
+  repeatOfId?: string;
   isSeparator?: boolean;
   linkedTaskId?: string;            // ID de la tarea original a la que esta tarea hace referencia (avance)
   isActivityOnly?: boolean;         // ítem de actividad pura (sin título, muestra la actividad en la lista)
@@ -56,10 +61,56 @@ export interface TaskList {
   activityId?: string;             // actividad vinculada: toda tarea de esta lista pertenece a esta actividad
 }
 
+/** Meta de tiempo de una actividad: objetivo y cada cuánto se repite. */
+export interface ActivityGoal {
+  targetSeconds: number;
+  period: 'day' | 'week' | 'month';
+}
+
 export interface Activity {
   id: string;
   name: string;
   color: string;
+  /** Ícono del repertorio de ActivityIcon (sin valor: etiqueta por defecto). */
+  icon?: string;
+  goal?: ActivityGoal;
+  updatedAt?: string;
+}
+
+/** Hábito: rutina semanal que genera su obligación cada día programado. */
+export interface Habit {
+  id: string;
+  name: string;
+  /** Días programados: 0 = domingo … 6 = sábado. */
+  daysOfWeek: number[];
+  /** Actividad del hábito (sin valor: hábito independiente). */
+  activityId?: string;
+  /** Ícono propio del hábito (solo si no tiene actividad). */
+  icon?: string;
+  /** Color propio del hábito (solo si no tiene actividad). */
+  color?: string;
+  /** Sin título propio: la obligación es una tarea-actividad de `activityId`. */
+  activityOnly?: boolean;
+  /** Tarea existente elegida; se libera al completarla. */
+  taskId?: string;
+  paused?: boolean;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+/**
+ * Ocasión de un hábito. La fecha es la del día programado y la tarea es la
+ * obligación generada: si queda pendiente se reutiliza en el siguiente día
+ * programado, mientras la ocasión anterior queda como perdida.
+ */
+export interface HabitOccurrence {
+  /** `${habitId}_${date}`: clave estable que evita duplicados. */
+  id: string;
+  habitId: string;
+  date: string;                     // YYYY-MM-DD
+  taskId?: string;
+  status: 'pending' | 'completed' | 'missed';
+  completedAt?: string;
   updatedAt?: string;
 }
 
@@ -74,7 +125,7 @@ export interface CalendarEvent {
   notes?: string;
   birthday?: boolean;               // se repite cada año (cumpleaños)
   updatedAt?: string;
-  // Eventos importados de Google Calendar (solo lectura, los gestiona el sync)
+  // Origen Google Calendar: solo referencia; el evento ya se edita en la app.
   source?: 'google';
   googleCalendarId?: string;        // vínculo (GoogleCalendarLink.id)
   googleUid?: string;               // UID del evento en el ICS
@@ -91,6 +142,8 @@ export interface GoogleCalendarLink {
   kind: 'calendar' | 'birthday' | 'holiday';
   color: string;
   lastSync?: string;
+  /** Ids ya copiados a la app: no se vuelven a crear ni se resucitan si se borran. */
+  importedIds?: string[];
 }
 
 export interface TimeSession {

@@ -203,6 +203,99 @@ secrets. There are no `import.meta.env.*` reads anywhere in `src/`.
   principal el botón "+ Nuevo intervalo" abre el modal directamente y solo se
   muestra cuando no hay ninguno; con al menos uno, solo aparece en configuración.
 
+## Actividades e íconos
+
+- Cada actividad tiene `icon?` (`Activity.icon`), un id del repertorio de
+  `src/components/ui/ActivityIcon.tsx` (`ACTIVITY_ICONS`, trazos minimalistas
+  24×24). Sin valor, `ActivityIcon` pinta la etiqueta (`tag`), que es el ícono
+  por defecto de "sin actividad / elegir actividad". El ícono se elige con
+  `ActivityIconPicker` (`NewActivityModal`, `ActivityEditModal`).
+- Los íconos nuevos se añaden en `src/components/ui/activityIconsExtra.tsx`
+  (`EXTRA_ACTIVITY_ICONS`, se concatena a `ACTIVITY_ICONS`), no en el archivo
+  base. La paleta compartida de 30 colores (15 vivos + 15 pastel, sin el morado
+  de la app) vive en `src/utils/palette.ts`; `ACTIVITY_COLORS` y `HABIT_COLORS`
+  la reutilizan.
+- Donde se muestre una actividad, usa `ActivityIcon` con su color en lugar de un
+  punto de color (tarjetas del Tracker, cuadrícula semanal, pickers, detalle de
+  tarea, Timer/Focus y sus listas).
+- El Tracker muestra los dos gráficos de la semana en
+  `TrackerChartsCarousel`: páginas deslizables (siguen al dedo/cursor como las
+  listas) con puntos que marcan la página, **sin tarjeta blanca** detrás y con
+  el título "Tiempo registrado" encima. `WeeklyCircularChart` va centrado y
+  `WeekActivityBarChart` dibuja una barra por día con eje Y (horas totales),
+  rejilla y segmentos apilados por actividad: la de mayor duración abajo y la
+  menor arriba. Los cuadritos de la semana son de hábitos (`HabitWeekGrid`).
+- El progreso de una tarea (pendiente o completada) muestra
+  `TaskProgressChart`: el mismo gráfico de Estadísticas del Tracker (eje Y,
+  rejilla y barras), pero solo con los días que tienen registros (sin días
+  vacíos) y 15 días por página con flechas cuando hay más.
+
+## Hábitos
+
+- `Habit` y `HabitOccurrence` (`src/types`) viven en las subcolecciones `habits`
+  y `habitOccurrences`. Un hábito es una rutina semanal (`daysOfWeek`,
+  0 = domingo), con actividad opcional y tarea existente opcional.
+- `useHabits` genera la obligación de cada día programado: con tarea elegida
+  crea un avance (`Avanzar en: …` con `linkedTaskId`), con actividad crea la
+  tarea-actividad y sin actividad una tarea propia con el nombre del hábito.
+  Todas las tareas del hábito van a la lista vinculada a "Hoy" del Principal
+  (`hoyListId`); los avances conservan la lista de su tarea original. Un hábito
+  de actividad con título (`activityOnly` falso) crea la tarea con ese título y
+  la actividad; sin título (`activityOnly`) crea la tarea-actividad.
+  La tarea usa un id fijo (`hbt_{habitId}_{fecha}`) y la ocasión
+  `{habitId}_{fecha}`, así recargas y varios dispositivos no duplican nada.
+- Si la obligación queda pendiente, el siguiente día programado la **renueva**
+  (misma tarea, se le borra `scheduledDate`) y la ocasión anterior queda
+  `missed`. Al completar la tarea la ocasión pasa a `completed` y, si era la
+  tarea elegida del hábito, el vínculo se libera (se borra `taskId`).
+- Las tareas de los hábitos se crean el mismo día y **sin fecha**
+  (`scheduledDate` ausente): viven en la lista vinculada a "Hoy" del Principal
+  (`hoyListId`), no en el calendario ni en "Mañana".
+- Una tarea-actividad se completa al retirarse: `TimeTracker` llama a
+  `completeHabitOccurrenceForTask` antes de borrarla.
+- UI: `HabitsSection` debajo de Actividades en Tracker (cuadritos
+  `HabitWeekGrid` arriba y tarjetas de hábitos debajo), `ActivityHabitsCard`
+  debajo de la meta en la vista de la actividad, `HabitDetailModal` para
+  estado/programación/consistencia (`HabitConsistencyGraph`, que empieza en la
+  fecha de creación y cubre como mucho el último año),
+  `NewHabitModal` para crear o editar y `TrackerQuickAdd` en el botón + del
+  Tracker (elegir actividad o hábito; sin botón Cancelar).
+- La programación del detalle es **solo lectura** (los días se muestran como
+  indicadores, sin botones): se edita únicamente con el lápiz de la cabecera,
+  que abre `NewHabitModal`. Al guardar, `syncHabitToday` refleja el cambio hoy
+  mismo: crea la obligación si hoy pasa a ser un día del hábito, actualiza el
+  título y la actividad de la tarea pendiente de hoy y, si hoy **deja** de ser
+  un día del hábito, retira la obligación pendiente de hoy (ocasión y tarea
+  `hbt_`) para que no siga como "Pendiente para hoy".
+- `habitState` solo muestra "Pendiente para hoy" cuando hoy es un día
+  programado (o la obligación es de hoy); un día pasado pendiente de un hábito
+  que no toca hoy aparece como "Nada para hoy". `habitCellStatus` nunca marca
+  como perdido un día futuro ni un día que ya no está programado: los días que
+  se quitan de la programación dejan de contar en los cuadritos y en la
+  consistencia (los cumplidos se conservan).
+- Cuadritos (`HabitWeekGrid`) y consistencia (`HabitConsistencyGraph`) comparten
+  el mismo lenguaje: fondo gris con el borde del color del hábito en los días
+  programados y, al cumplirse, relleno tenue con el borde y el check en color
+  pleno (el borde siempre resalta más que el relleno). La consistencia no lleva
+  check.
+- Un hábito pausado (`habit.paused`) no aparece en los cuadritos de la semana:
+  su tarjeta se minimiza con la etiqueta "En pausa" y su detalle cambia el
+  estado de hoy por un aviso de pausa.
+- `NewHabitModal`: el título es el único campo de texto ("¿Qué hábito quieres
+  crear?") y su flecha trae una tarea existente. Con una tarea de actividad se
+  selecciona esa actividad y el hábito crea avances; con una tarea sin actividad
+  se usa su texto para las tareas del hábito. Sin texto, la actividad elegida
+  basta para crear (tareas-actividad). Desde la vista de una actividad la
+  actividad viene fija y la flecha solo lista sus tareas.
+- La flecha de `NewHabitModal` se oculta en cuanto hay texto propio; con una
+  tarea elegida se queda visible y el título pasa a solo lectura (estilo
+  morado), igual que en `NuevaTareaModal`. El campo usa el mismo borde/fondo
+  que el de Tasks.
+- Color e ícono propios del hábito (`Habit.icon`, `Habit.color`) solo si no
+  tiene actividad: paleta `HABIT_COLORS` (tonos profundos, sin repetir los de
+  las actividades) e íconos de `ACTIVITY_ICONS`. `habitVisual()` resuelve
+  color/ícono (manda la actividad) y es lo que usan las tarjetas y cuadritos.
+
 ## Sección Calendario
 
 - `src/hooks/useCalendarData.ts` es la única fuente de datos del calendario: cruza
@@ -230,6 +323,29 @@ secrets. There are no `import.meta.env.*` reads anywhere in `src/`.
 - Detalles: los eventos usan `EventDetail`/`EventForm`, las tareas
   `TaskDetailView`, los registros `SessionDetailModal` (con
   `incrementTaskTime` al vincular/desvincular, igual que en `TimeTracker`).
+
+## Google Calendar (importación)
+
+- Los calendarios vinculados solo **copian** las ocurrencias nuevas a
+  `calendarEvents` como eventos normales (sin `source: 'google'`): se editan y
+  borran en la app y el sync no las vuelve a tocar.
+- `GoogleCalendarLink.importedIds` evita duplicados y resucitar eventos
+  borrados; desvincular un calendario no borra lo ya copiado.
+
+## Tareas que se repiten
+
+- `src/utils/repeatTask.ts` calcula la siguiente ocurrencia
+  (`buildNextRepeatTask`). Al completar una tarea con `repeat` se crea una copia
+  pendiente con la próxima `scheduledDate`, `hiddenUntil` = el día anterior,
+  `repeatOfId` y `repeatCount`.
+- `useTasks` filtra las ocurrencias con `hiddenUntil` futuro: no aparecen en
+  listas, Principal ni calendario hasta el día anterior a su fecha.
+- Si la tarea no se completa a tiempo no se duplica: sigue pendiente (atrasada)
+  y, al completarla, la serie salta a la siguiente fecha futura.
+- Al desmarcar la tarea original se borra la ocurrencia aún oculta.
+  `TimeTracker.handleTaskAfterSession` usa el mismo helper al completar desde el
+  Timer. `RepeatModal` ya no tiene la opción "Ocultar hasta la próxima
+  repetición".
 
 ## Safe areas (edge-to-edge)
 

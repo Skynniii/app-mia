@@ -74,26 +74,20 @@ export function EventDetail({ event, onClose, onEdit, onDelete }: Props) {
                 )}
               </div>
 
-              {event.source === 'google' ? (
-                <p className="text-[12px] text-[#999] mt-5 mb-0 leading-relaxed">
-                  Importado de Google Calendar. Se actualiza solo; para cambiarlo, edítalo en Google Calendar.
-                </p>
-              ) : (
-                <div className="flex gap-3 mt-5">
-                  <button
-                    onClick={() => onEdit(event)}
-                    className="flex-1 border-none py-3 rounded-xl text-sm font-semibold cursor-pointer bg-[#f0edff] text-[#7f70ff] hover:bg-[#e4dfff] transition-colors"
-                  >
-                    Editar
-                  </button>
-                  <button
-                    onClick={() => onDelete(event.id)}
-                    className="flex-1 border-none py-3 rounded-xl text-sm font-semibold cursor-pointer bg-[#fff5f5] text-[#ff4d4d] hover:bg-[#ffe8e8] transition-colors"
-                  >
-                    Eliminar
-                  </button>
-                </div>
-              )}
+              <div className="flex gap-3 mt-5">
+                <button
+                  onClick={() => onEdit(event)}
+                  className="flex-1 border-none py-3 rounded-xl text-sm font-semibold cursor-pointer bg-[#f0edff] text-[#7f70ff] hover:bg-[#e4dfff] transition-colors"
+                >
+                  Editar
+                </button>
+                <button
+                  onClick={() => onDelete(event.id)}
+                  className="flex-1 border-none py-3 rounded-xl text-sm font-semibold cursor-pointer bg-[#fff5f5] text-[#ff4d4d] hover:bg-[#ffe8e8] transition-colors"
+                >
+                  Eliminar
+                </button>
+              </div>
             </motion.div>
           </div>
         )}

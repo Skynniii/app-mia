@@ -2,24 +2,26 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { ACTIVITY_COLORS } from '../../hooks/useTimeTracker';
 import { useBackHandler } from '../../hooks/useBackHandler';
+import { ActivityIcon, ActivityIconPicker, DEFAULT_ACTIVITY_ICON } from '../ui/ActivityIcon';
 import type { Activity } from '../../types';
 
 interface Props {
   activity: Activity;
   onClose: () => void;
-  onSave: (updates: { name: string; color: string }) => void;
+  onSave: (updates: { name: string; color: string; icon: string }) => void;
   onRequestDelete: () => void;
 }
 
-/** Edición de nombre y color de una actividad, en ventana modal centrada. */
+/** Edición de nombre, color e ícono de una actividad, en ventana modal centrada. */
 export function ActivityEditModal({ activity, onClose, onSave, onRequestDelete }: Props) {
   useBackHandler(true, onClose);
   const [name, setName] = useState(activity.name);
   const [color, setColor] = useState(activity.color);
+  const [icon, setIcon] = useState(activity.icon ?? DEFAULT_ACTIVITY_ICON);
 
   const submit = () => {
     if (!name.trim()) return;
-    onSave({ name: name.trim(), color });
+    onSave({ name: name.trim(), color, icon });
     onClose();
   };
 
@@ -31,14 +33,14 @@ export function ActivityEditModal({ activity, onClose, onSave, onRequestDelete }
         onClick={onClose}
       />
       <motion.div
-        className="relative w-full max-w-[340px] bg-white rounded-[24px] p-5 shadow-[0_10px_40px_rgba(0,0,0,0.18)] flex flex-col gap-4"
+        className="relative w-full max-w-[340px] bg-white rounded-[24px] p-5 shadow-[0_10px_40px_rgba(0,0,0,0.18)] flex flex-col gap-4 max-h-[88vh] overflow-y-auto no-scrollbar"
         initial={{ opacity: 0, scale: 0.94, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.94, y: 12 }}
         transition={{ duration: 0.2, ease: 'easeOut' }}
       >
         <div className="flex items-center gap-2">
-          <span className="w-3 h-3 rounded-full shrink-0" style={{ background: color }} />
+          <ActivityIcon icon={icon} color={color} size={20} />
           <h2 className="text-[17px] font-bold text-[#333] m-0">Editar actividad</h2>
         </div>
 
@@ -73,6 +75,11 @@ export function ActivityEditModal({ activity, onClose, onSave, onRequestDelete }
               />
             ))}
           </div>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <label className="text-[12px] font-bold uppercase tracking-wider text-[#a0a0a0]">Ícono</label>
+          <ActivityIconPicker value={icon} color={color} onChange={setIcon} />
         </div>
 
         <div className="flex gap-2">

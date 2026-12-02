@@ -1,21 +1,30 @@
 import { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { deleteField } from 'firebase/firestore';
 import { formatElapsed, formatClock, isoToDateKey, dayLabel } from '../../hooks/useTimeTracker';
 import { useBackHandler } from '../../hooks/useBackHandler';
+import { useAuth } from '../../context/AuthContext';
+import { useFirestoreCollection, incrementTaskTime } from '../../hooks/useFirestoreCollection';
 import {
-  formatDuration, getActivityTasks, getTimeByTasks, getStreak, getBestStreak, type ActivityStats,
+  formatDuration, getActivityTasks, getTimeByTasks, getStreak, getBestStreak,
 } from './trackerUtils';
 import { useSettings } from '../../context/SettingsContext';
 import { ConsistencyGraph } from './ConsistencyGraph';
 import { ActivityTrendStats } from './ActivityTrendStats';
+import { ActivityGoalCard } from './ActivityGoalCard';
+import { ActivityHabitsCard } from './ActivityHabitsCard';
+import type { HabitInput } from '../../hooks/useHabits';
+import { HourlyFrequencyChart } from './HourlyFrequencyChart';
 import { ActivityEditModal } from './ActivityEditModal';
-import type { Activity, TimeSession, Task, TaskList, ViewType } from '../../types';
+import { TaskDetailView } from '../tareas/TaskDetailView';
+import { SessionDetailModal } from '../timer/SessionDetailModal';
+import type { Activity, Habit, HabitOccurrence, TimeSession, Task, TaskList, ViewType } from '../../types';
 import { setPendingTimerTask } from '../../shared/pendingTimerTask';
 import { BackButton, DETAIL_HEADER_TOP } from '../ui/DetailScreen';
+import { ActivityIcon } from '../ui/ActivityIcon';
 
 interface Props {
   activity: Activity;
-  stat: ActivityStats;
   sessions: TimeSession[];
   tasks: Task[];
   lists: TaskList[];
@@ -24,23 +33,39 @@ interface Props {
   onDeleteActivity: (id: string) => void;
   onToggleTask: (taskId: string) => void;
   onNavigate: (v: ViewType) => void;
+  habits: Habit[];
+  occurrences: HabitOccurrence[];
+  activities: Activity[];
+  today: string;
+  onAddHabit: (data: HabitInput) => void;
+  onUpdateHabit: (id: string, updates: Partial<Habit>) => void;
+  onDeleteHabit: (id: string) => void;
 }
 
-type Tab = 'resumen' | 'tareas' | 'estadisticas' | 'registros';
+type Tab = 'principal' | 'tareas' | 'estadisticas' | 'registros';
 
 const TABS: { key: Tab; label: string }[] = [
-  { key: 'resumen', label: 'Resumen' },
+  { key: 'principal', label: 'Principal' },
   { key: 'tareas', label: 'Tareas' },
   { key: 'estadisticas', label: 'Estadísticas' },
   { key: 'registros', label: 'Registros' },
 ];
 
-export function ActivityDetailModal({ activity, stat, sessions, tasks, lists, onBack, onUpdateActivity, onDeleteActivity, onToggleTask, onNavigate }: Props) {
+export function ActivityDetailModal({
+  activity, sessions, tasks, lists, onBack, onUpdateActivity, onDeleteActivity, onToggleTask, onNavigate,
+  habits, occurrences, activities, today, onAddHabit, onUpdateHabit, onDeleteHabit,
+}: Props) {
   useBackHandler(true, onBack);
   const { settings } = useSettings();
-  const [tab, setTab] = useState<Tab>('resumen');
+  const { user } = useAuth();
+  const uid = user?.uid ?? null;
+  const sessionsColl = useFirestoreCollection<TimeSession>(uid, 'timeSessions');
+  const tasksColl = useFirestoreCollection<Task>(uid, 'tasks');
+  const [tab, setTab] = useState<Tab>('principal');
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [openTaskId, setOpenTaskId] = useState<string | null>(null);
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
 
   const actSessions = useMemo(
     () => sessions.filter((s) => s.activityId === activity.id)
@@ -111,6 +136,16 @@ export function ActivityDetailModal({ activity, stat, sessions, tasks, lists, on
     return { activeDays, streak, bestStreak };
   }, [sessions, activity.id]);
 
+  // Tiempo total registrado en la app para esta actividad (todas sus sesiones,
+  // no solo las de la semana seleccionada en el Tracker).
+  const totalSecondsAll = useMemo(
+    () => actSessions.reduce((sum, s) => sum + s.duration, 0),
+    [actSessions],
+  );
+  const avgSecondsAll = actSessions.length > 0 ? Math.round(totalSecondsAll / actSessions.length) : 0;
+  const openTask = openTaskId ? tasks.find((t) => t.id === openTaskId) ?? null : null;
+  const selectedSession = selectedSessionId ? sessions.find((s) => s.id === selectedSessionId) ?? null : null;
+
   const handleResumeTask = (task: Task) => {
     setPendingTimerTask(task);
     onNavigate('cronometro');
@@ -128,7 +163,7 @@ export function ActivityDetailModal({ activity, stat, sessions, tasks, lists, on
       <div className="flex items-center gap-3 px-4 pb-3 shrink-0" style={{ paddingTop: DETAIL_HEADER_TOP }}>
         <BackButton onClick={onBack} />
         <div className="flex items-center gap-2 flex-1 min-w-0">
-          <span className="w-3.5 h-3.5 rounded-full shrink-0" style={{ background: activity.color }} />
+          <ActivityIcon icon={activity.icon} color={activity.color} size={22} className="shrink-0" />
           <h1 className="text-[20px] font-bold text-[#333] m-0 truncate">{activity.name}</h1>
         </div>
         <button
@@ -170,18 +205,35 @@ export function ActivityDetailModal({ activity, stat, sessions, tasks, lists, on
             transition={{ duration: 0.2 }}
             className="flex flex-col gap-4 mt-3"
           >
-            {/* ===== RESUMEN ===== */}
-            {tab === 'resumen' && (
+            {/* ===== PRINCIPAL ===== */}
+            {tab === 'principal' && (
               <>
-                {/* Grafo de consistencia (primero) */}
-                <ConsistencyGraph sessions={sessions} activity={activity} />
+                {/* Meta de la actividad */}
+                <ActivityGoalCard
+                  activity={activity}
+                  sessions={sessions}
+                  onSaveGoal={(goal) => onUpdateActivity(activity.id, { goal: goal ?? deleteField() } as Partial<Activity>)}
+                />
+
+                {/* Hábitos de la actividad */}
+                <ActivityHabitsCard
+                  activity={activity}
+                  habits={habits}
+                  occurrences={occurrences}
+                  activities={activities}
+                  tasks={tasks}
+                  today={today}
+                  onAdd={onAddHabit}
+                  onUpdate={onUpdateHabit}
+                  onDelete={onDeleteHabit}
+                />
 
                 {/* Stats en lista */}
                 <div className="bg-white rounded-[16px] shadow-[6px_6px_12px_#e6e6e6,-6px_-6px_12px_#ffffff] overflow-hidden">
                   {[
-                    { label: 'Tiempo total', value: formatDuration(stat.totalSeconds) },
+                    { label: 'Tiempo total', value: formatDuration(totalSecondsAll) },
                     { label: 'Sesiones totales', value: `${actSessions.length}` },
-                    { label: 'Promedio/sesión', value: formatDuration(stat.avgSeconds) },
+                    { label: 'Promedio/sesión', value: formatDuration(avgSecondsAll) },
                     { label: 'Días activos', value: `${allTimeStats.activeDays}` },
                     { label: 'Racha actual', value: `${allTimeStats.streak} ${allTimeStats.streak === 1 ? 'día' : 'días'}` },
                     { label: 'Mejor racha', value: `${allTimeStats.bestStreak} ${allTimeStats.bestStreak === 1 ? 'día' : 'días'}` },
@@ -192,6 +244,12 @@ export function ActivityDetailModal({ activity, stat, sessions, tasks, lists, on
                     </div>
                   ))}
                 </div>
+
+                {/* Consistencia */}
+                <ConsistencyGraph sessions={sessions} activity={activity} />
+
+                {/* Frecuencia horaria de los registros */}
+                <HourlyFrequencyChart sessions={actSessions} color={activity.color} />
               </>
             )}
 
@@ -207,9 +265,13 @@ export function ActivityDetailModal({ activity, stat, sessions, tasks, lists, on
                           {pendingTasks.map((t, i) => {
                             const taskTime = taskTimeMap.get(t.id) ?? 0;
                             return (
-                              <div key={t.id} className={`flex items-center gap-3 px-4 py-3.5 ${i > 0 ? 'border-t border-[#f2f2f2]' : ''}`}>
+                              <div
+                                key={t.id}
+                                onClick={() => setOpenTaskId(t.id)}
+                                className={`flex items-center gap-3 px-4 py-3.5 cursor-pointer ${i > 0 ? 'border-t border-[#f2f2f2]' : ''}`}
+                              >
                                 <button
-                                  onClick={() => handleResumeTask(t)}
+                                  onClick={(e) => { e.stopPropagation(); handleResumeTask(t); }}
                                   className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 border-[1.5px] border-[#d1d1d6] bg-transparent cursor-pointer transition-colors hover:border-[#7f70ff] active:scale-90"
                                 >
                                   <svg width="12" height="12" viewBox="0 0 24 24" fill="#7f70ff" className="ml-0.5"><path d="M8 5v14l11-7z" /></svg>
@@ -236,13 +298,17 @@ export function ActivityDetailModal({ activity, stat, sessions, tasks, lists, on
                           {completedTasks.map((t, i) => {
                             const taskTime = taskTimeMap.get(t.id) ?? 0;
                             return (
-                              <div key={t.id} className={`flex items-center gap-3 px-4 py-3.5 ${i > 0 ? 'border-t border-[#f2f2f2]' : ''}`}>
-                                <button
-                                  onClick={() => handleResumeTask(t)}
-                                  className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 border-[1.5px] border-[#d1d1d6] bg-transparent cursor-pointer transition-colors hover:border-[#7f70ff] active:scale-90"
+                              <div
+                                key={t.id}
+                                onClick={() => setOpenTaskId(t.id)}
+                                className={`flex items-center gap-3 px-4 py-3.5 cursor-pointer ${i > 0 ? 'border-t border-[#f2f2f2]' : ''}`}
+                              >
+                                <span
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-[#f0f0f4]"
                                 >
-                                  <svg width="12" height="12" viewBox="0 0 24 24" fill="#bbb" className="ml-0.5"><path d="M8 5v14l11-7z" /></svg>
-                                </button>
+                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#a0a0a0" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg>
+                                </span>
                                 <div className="flex-1 min-w-0">
                                   <p className="text-[15px] font-medium text-[#a0a0a0] line-through truncate m-0">{t.title}</p>
                                   {taskTime > 0 && (
@@ -316,8 +382,12 @@ export function ActivityDetailModal({ activity, stat, sessions, tasks, lists, on
                           </div>
                           <div className="bg-white rounded-[16px] shadow-[6px_6px_12px_#e6e6e6,-6px_-6px_12px_#ffffff] overflow-hidden">
                             {group.sessions.map((s, i) => (
-                              <div key={s.id} className={`flex items-center gap-3 px-4 py-3.5 ${i > 0 ? 'border-t border-[#f2f2f2]' : ''}`}>
-                                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: activity.color }} />
+                              <div
+                                key={s.id}
+                                onClick={() => setSelectedSessionId(s.id)}
+                                className={`flex items-center gap-3 px-4 py-3.5 cursor-pointer ${i > 0 ? 'border-t border-[#f2f2f2]' : ''}`}
+                              >
+                                <ActivityIcon icon={activity.icon} color={activity.color} size={18} className="shrink-0" />
                                 <div className="flex-1 min-w-0">
                                   <p className="text-[15px] font-medium text-[#333] truncate m-0">{s.description || 'Sin descripción'}</p>
                                   <p className="text-[12px] text-[#999] m-0 mt-0.5">{formatClock(s.startTime, settings.timeFormat)} – {formatClock(s.endTime, settings.timeFormat)}</p>
@@ -341,6 +411,42 @@ export function ActivityDetailModal({ activity, stat, sessions, tasks, lists, on
           </motion.div>
         </AnimatePresence>
       </div>
+      {/* Detalle de una tarea de la actividad */}
+      <AnimatePresence>
+        {openTask && (
+          <TaskDetailView
+            key={openTask.id}
+            task={openTask}
+            lists={lists}
+            allTasks={tasks}
+            onBack={() => setOpenTaskId(null)}
+            onToggle={onToggleTask}
+            onUpdate={(id, updates) => { void tasksColl.update(id, updates); }}
+            onDelete={(id) => { void tasksColl.remove(id); setOpenTaskId(null); }}
+            onNavigate={onNavigate}
+            onOpenTask={setOpenTaskId}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Detalle de un registro */}
+      <AnimatePresence>
+        {selectedSession && (
+          <SessionDetailModal
+            key={selectedSession.id}
+            entry={selectedSession}
+            onUpdate={(id, updates) => { void sessionsColl.update(id, updates); }}
+            onDelete={(id) => { void sessionsColl.remove(id); }}
+            onClose={() => setSelectedSessionId(null)}
+            tasks={tasks}
+            taskLists={lists}
+            onLinkTask={(entry, task) => { if (uid) void incrementTaskTime(uid, task.id, entry.duration); }}
+            onUnlinkTask={(entry) => { if (uid && entry.taskId) void incrementTaskTime(uid, entry.taskId, -entry.duration); }}
+            onSyncToTask={(taskId, updates) => { void tasksColl.update(taskId, updates); }}
+          />
+        )}
+      </AnimatePresence>
+
       {/* Edición de la actividad */}
       <AnimatePresence>
         {showEditModal && (

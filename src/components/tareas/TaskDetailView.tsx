@@ -18,6 +18,8 @@ import { formatClockDate } from '../../utils/timeFormat';
 import { DatePickerModal } from './DatePickerModal';
 import { ActivityPicker } from '../timer/ActivityPicker';
 import { LinkPreview, normalizeUrl } from './LinkPreview';
+import { TaskProgressChart } from './TaskProgressChart';
+import { ActivityIcon } from '../ui/ActivityIcon';
 import { BackButton, DETAIL_HEADER_TOP } from '../ui/DetailScreen';
 
 interface Props {
@@ -54,7 +56,8 @@ export function TaskDetailView({ task, lists, allTasks, onBack, onToggle, onUpda
   const [notesExpanded, setNotesExpanded] = useState(() => !!displayNotes?.replace(/<[^>]*>/g, '').trim());
   /** Caracteres escritos en las notas, para el contador del límite. */
   const [notesCount, setNotesCount] = useState(() => (displayNotes ?? '').replace(/<[^>]*>/g, '').length);
-  const [progressExpanded, setProgressExpanded] = useState(false);
+  // En una tarea completada el progreso queda abierto: es parte de su resumen.
+  const [progressExpanded, setProgressExpanded] = useState(() => task.completed);
   const [titleValue, setTitleValue] = useState(task.title);
   const [linksExpanded, setLinksExpanded] = useState(false);
   const [linkInput, setLinkInput] = useState('');
@@ -373,7 +376,7 @@ export function TaskDetailView({ task, lists, allTasks, onBack, onToggle, onUpda
         {task.isActivityOnly && taskActivity ? (
           <div className="mb-5">
             <div className="flex items-center gap-2 mb-1.5">
-              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: taskActivity.color }} />
+              <ActivityIcon icon={taskActivity.icon} color={taskActivity.color} size={24} className="shrink-0" />
               <span className="text-[20px] font-bold leading-snug" style={{ color: taskActivity.color }}>{taskActivity.name}</span>
             </div>
             {task.title && task.title !== taskActivity.name && (
@@ -570,8 +573,29 @@ export function TaskDetailView({ task, lists, allTasks, onBack, onToggle, onUpda
           </div>
         )}
 
-        {/* Progreso - solo cuando hay tiempo añadido y no está completada */}
-        {displaySessions.length > 0 && !isCompleted && !task.isActivityOnly && !isLinked && (
+        {/* Fecha y actividad con las que se completó la tarea */}
+        {isCompleted && !task.isActivityOnly && !isLinked && (typeof task.scheduledDate === 'string' && !!task.scheduledDate) && (
+          <div className="border-b border-[#f0f0f5]">
+            <div className="flex items-center gap-3 py-3">
+              <span className="text-[#7f70ff]">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
+              </span>
+              <span className="flex-1 text-[15px] text-[#555]">{formatDate()}</span>
+            </div>
+          </div>
+        )}
+
+        {isCompleted && !task.isActivityOnly && !isLinked && taskActivity && (
+          <div className="border-b border-[#f0f0f5]">
+            <div className="flex items-center gap-3 py-3">
+              <ActivityIcon icon={taskActivity.icon} color={taskActivity.color} size={20} className="shrink-0" />
+              <span className="flex-1 text-[15px] text-[#333]">{taskActivity.name}</span>
+            </div>
+          </div>
+        )}
+
+        {/* Progreso - cuando hay tiempo añadido (pendiente o completada) */}
+        {displaySessions.length > 0 && !task.isActivityOnly && !isLinked && (
           <div className="border-b border-[#f0f0f5]">
             <div onClick={() => setProgressExpanded(!progressExpanded)} className="flex items-center gap-3 py-3 cursor-pointer">
               <span className="text-[#a0a0a0]">
@@ -584,13 +608,16 @@ export function TaskDetailView({ task, lists, allTasks, onBack, onToggle, onUpda
             <AnimatePresence>
               {progressExpanded && (
                 <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                  <div className="pb-3 pl-[32px] flex flex-col gap-1.5">
-                    {sortedDates.map((date) => (
-                      <div key={date} className="flex items-center justify-between">
-                        <span className="text-[12px] text-[#999] capitalize">{dayLabel(date)}</span>
-                        <span className="text-[12px] text-[#b0b0b0] tabular-nums shrink-0 ml-2">{formatElapsed(entriesByDate[date])}</span>
-                      </div>
-                    ))}
+                  <div className="pb-3 pl-[32px] flex flex-col gap-2.5">
+                    <div className="flex flex-col gap-1.5">
+                      {sortedDates.map((date) => (
+                        <div key={date} className="flex items-center justify-between">
+                          <span className="text-[12px] text-[#999] capitalize">{dayLabel(date)}</span>
+                          <span className="text-[12px] text-[#b0b0b0] tabular-nums shrink-0 ml-2">{formatElapsed(entriesByDate[date])}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <TaskProgressChart sessions={displaySessions} color={taskActivity?.color ?? '#7f70ff'} />
                   </div>
                 </motion.div>
               )}
@@ -602,12 +629,7 @@ export function TaskDetailView({ task, lists, allTasks, onBack, onToggle, onUpda
         {!isCompleted && !isLinked && !task.isActivityOnly && (
           <div className="border-b border-[#f0f0f5]">
             <button onClick={() => setActivityPickerOpen(true)} className="flex items-center gap-3 py-3 w-full bg-transparent border-none cursor-pointer">
-              {!taskActivity && (
-                <span className="text-[#a0a0a0]">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><line x1="7" y1="7" x2="7.01" y2="7" /></svg>
-                </span>
-              )}
-              {taskActivity && <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: taskActivity.color }} />}
+              <ActivityIcon icon={taskActivity?.icon} color={taskActivity?.color ?? '#a0a0a0'} size={20} className="shrink-0" />
               <span className={`flex-1 text-left text-[15px] ${taskActivity ? 'text-[#333]' : 'text-[#555]'}`}>{taskActivity?.name ?? 'Seleccionar actividad'}</span>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ccc" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
             </button>

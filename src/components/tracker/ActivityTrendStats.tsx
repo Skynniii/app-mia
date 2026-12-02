@@ -80,6 +80,7 @@ export function ActivityTrendStats({ sessions, activity }: Props) {
 
   const stats = [
     { label: 'Tiempo total', value: formatDuration(totalSeconds), sub: null as string | null },
+    { label: 'Sesiones registradas', value: `${rangeSessions.length}`, sub: null },
     { label: 'Promedio/día', value: formatDuration(avgPerDay), sub: null },
     { label: 'Mejor día', value: bestDay ? formatDuration(bestDay.total) : '—', sub: bestDay?.label ?? null },
     { label: 'Días activos', value: `${activeDays}`, sub: null },

@@ -2,28 +2,31 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ACTIVITY_COLORS } from '../../hooks/useTimeTracker';
 import { useBackHandler } from '../../hooks/useBackHandler';
+import { ActivityIconPicker, DEFAULT_ACTIVITY_ICON } from '../ui/ActivityIcon';
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  onCreate: (name: string, color: string) => void;
+  onCreate: (name: string, color: string, icon: string) => void;
 }
 
 export function NewActivityModal({ isOpen, onClose, onCreate }: Props) {
   useBackHandler(isOpen, onClose);
   const [name, setName] = useState('');
   const [color, setColor] = useState(ACTIVITY_COLORS[0]);
+  const [icon, setIcon] = useState(DEFAULT_ACTIVITY_ICON);
 
   useEffect(() => {
     if (isOpen) {
       setName('');
       setColor(ACTIVITY_COLORS[0]);
+      setIcon(DEFAULT_ACTIVITY_ICON);
     }
   }, [isOpen]);
 
   const handleSubmit = () => {
     if (!name.trim()) return;
-    onCreate(name.trim(), color);
+    onCreate(name.trim(), color, icon);
     onClose();
   };
 
@@ -37,7 +40,7 @@ export function NewActivityModal({ isOpen, onClose, onCreate }: Props) {
             exit={{ y: '100%' }}
             transition={{ duration: 0.2, ease: 'easeOut' }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[420px] bg-white rounded-t-[28px] p-5 pb-7 shadow-[0_-10px_40px_rgba(0,0,0,0.15)]"
+            className="w-full max-w-[420px] bg-white rounded-t-[28px] p-5 pb-7 shadow-[0_-10px_40px_rgba(0,0,0,0.15)] max-h-[88vh] overflow-y-auto no-scrollbar"
           >
             <div className="w-10 h-1.5 rounded-full bg-[#e0e0e0] mx-auto mb-4" />
             <p className="text-[16px] font-bold text-[#333] m-0 mb-4">Nueva actividad</p>
@@ -71,6 +74,10 @@ export function NewActivityModal({ isOpen, onClose, onCreate }: Props) {
                     )}
                   </button>
                 ))}
+              </div>
+              <div className="flex flex-col gap-2">
+                <span className="text-[12px] font-bold uppercase tracking-wider text-[#a0a0a0]">Ícono</span>
+                <ActivityIconPicker value={icon} color={color} onChange={setIcon} />
               </div>
               <div className="flex gap-3">
                 <button
