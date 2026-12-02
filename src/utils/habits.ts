@@ -3,7 +3,7 @@ import { db } from '../firebase';
 import { clean } from '../hooks/useFirestoreCollection';
 import { getCollectionStore } from '../hooks/collectionStore';
 import { todayKey } from '../hooks/useTimeTracker';
-import type { Habit, HabitOccurrence, Task, TaskList } from '../types';
+import type { Activity, Habit, HabitOccurrence, Task, TaskList } from '../types';
 
 export const HABIT_DAY_LETTERS = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
 export const HABIT_DAY_NAMES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -11,6 +11,23 @@ export const HABIT_DAY_NAMES = ['domingo', 'lunes', 'martes', 'miércoles', 'jue
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 /** Días hacia atrás que se reconcilian al reabrir la app. */
 export const BACKFILL_DAYS = 7;
+
+/**
+ * Paleta propia de los hábitos: tonos profundos, distintos a los vivos de las
+ * actividades, para que ambos se distingan de un vistazo.
+ */
+export const HABIT_COLORS = ['#5b5bd6', '#8b5cf6', '#d946a6', '#c2416b', '#9f1239', '#b45309', '#4d7c0f', '#0f766e'];
+export const DEFAULT_HABIT_ICON = 'target';
+export const DEFAULT_HABIT_COLOR = HABIT_COLORS[0];
+
+/** Color e ícono del hábito: los de su actividad si tiene una. */
+export function habitVisual(habit: Habit, activities: Activity[]): { color: string; icon?: string } {
+  const activity = habit.activityId ? activities.find((a) => a.id === habit.activityId) : undefined;
+  return {
+    color: activity?.color ?? habit.color ?? DEFAULT_HABIT_COLOR,
+    icon: activity?.icon ?? habit.icon,
+  };
+}
 
 // ─── Fechas ───
 
@@ -193,12 +210,19 @@ async function generateForHabit(uid: string, habit: Habit, today: string): Promi
     if (!tasks.some((t) => t.id === taskId)) {
       const chosen = habit.taskId ? tasks.find((t) => t.id === habit.taskId && !t.completed) : undefined;
       const base = { completed: false, isImportant: false, createdAt: now, scheduledDate: today };
-      const listId = lists.find((l) => habit.activityId && l.activityId === habit.activityId)?.id ?? 'principal';
+      // Las tareas de los hábitos viven en la lista vinculada a "Hoy" del Principal.
+      const principal = lists.find((l) => l.id === 'principal');
+      const hoyListId = principal?.hoyListId && lists.some((l) => l.id === principal.hoyListId)
+        ? principal.hoyListId
+        : 'principal';
+      const title = habit.name.trim();
       const data = chosen
         ? { ...base, listId: chosen.listId, title: `Avanzar en: ${chosen.title}`, linkedTaskId: chosen.id, activityId: chosen.activityId }
-        : habit.activityId
-          ? { ...base, listId, title: '', isActivityOnly: true, activityId: habit.activityId }
-          : { ...base, listId: 'principal', title: habit.name };
+        : habit.activityId && (habit.activityOnly || !title)
+          ? { ...base, listId: hoyListId, title: '', isActivityOnly: true, activityId: habit.activityId }
+          : habit.activityId
+            ? { ...base, listId: hoyListId, title, activityId: habit.activityId }
+            : { ...base, listId: hoyListId, title };
       await setDoc(taskRef(uid, taskId), clean(data));
     }
   }

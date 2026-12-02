@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import type { Activity, Habit, HabitOccurrence } from '../../types';
 import { useBackHandler } from '../../hooks/useBackHandler';
-import { HABIT_DAY_LETTERS, WEEK_ORDER, dayNameOfKey, habitState } from '../../utils/habits';
+import { HABIT_DAY_LETTERS, WEEK_ORDER, dayNameOfKey, habitState, habitVisual } from '../../utils/habits';
 import { ActivityIcon } from '../ui/ActivityIcon';
 import { BackButton, DETAIL_HEADER_TOP } from '../ui/DetailScreen';
 import { HabitWeekGrid } from './HabitWeekGrid';
@@ -32,7 +32,7 @@ export function HabitDetailModal({
   useBackHandler(true, onBack);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const activity = activities.find((a) => a.id === habit.activityId);
-  const color = activity?.color ?? '#7f70ff';
+  const { color, icon } = habitVisual(habit, activities);
   const state = habitState(habit, occurrences, today);
   const chosenTask = habit.taskId ? habit.taskId : undefined;
 
@@ -74,8 +74,8 @@ export function HabitDetailModal({
       <div className="flex items-center gap-3 px-4 pb-3 shrink-0" style={{ paddingTop: DETAIL_HEADER_TOP }}>
         <BackButton onClick={onBack} />
         <div className="flex items-center gap-2 flex-1 min-w-0">
-          {activity
-            ? <ActivityIcon icon={activity.icon} color={color} size={22} className="shrink-0" />
+          {icon
+            ? <ActivityIcon icon={icon} color={color} size={22} className="shrink-0" />
             : (
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
                 <circle cx="12" cy="12" r="9" />

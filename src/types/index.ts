@@ -85,6 +85,12 @@ export interface Habit {
   daysOfWeek: number[];
   /** Actividad del hábito (sin valor: hábito independiente). */
   activityId?: string;
+  /** Ícono propio del hábito (solo si no tiene actividad). */
+  icon?: string;
+  /** Color propio del hábito (solo si no tiene actividad). */
+  color?: string;
+  /** Sin título propio: la obligación es una tarea-actividad de `activityId`. */
+  activityOnly?: boolean;
   /** Tarea existente elegida; se libera al completarla. */
   taskId?: string;
   paused?: boolean;

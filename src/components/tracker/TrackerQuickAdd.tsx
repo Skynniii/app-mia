@@ -38,10 +38,7 @@ export function TrackerQuickAdd({ isOpen, onClose, onCreateActivity, onCreateHab
                     <line x1="7" y1="7" x2="7.01" y2="7" />
                   </svg>
                 </span>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[15px] font-semibold text-[#333] m-0">Actividad</p>
-                  <p className="text-[12px] text-[#999] m-0 mt-0.5">Registrar tiempo y metas</p>
-                </div>
+                <p className="text-[15px] font-semibold text-[#333] m-0">Actividad</p>
               </button>
 
               <button
@@ -54,19 +51,9 @@ export function TrackerQuickAdd({ isOpen, onClose, onCreateActivity, onCreateHab
                     <path d="M8 12.5l2.6 2.6L16 9.5" />
                   </svg>
                 </span>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[15px] font-semibold text-[#333] m-0">Hábito</p>
-                  <p className="text-[12px] text-[#999] m-0 mt-0.5">Rutina que se repite cada semana</p>
-                </div>
+                <p className="text-[15px] font-semibold text-[#333] m-0">Hábito</p>
               </button>
             </div>
-
-            <button
-              onClick={onClose}
-              className="w-full mt-3 py-2.5 rounded-xl text-[14px] font-semibold text-[#777] bg-transparent border-none cursor-pointer"
-            >
-              Cancelar
-            </button>
           </motion.div>
         </div>
       )}

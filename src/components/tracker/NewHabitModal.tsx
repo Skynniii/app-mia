@@ -3,8 +3,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 import type { Activity, Habit, Task } from '../../types';
 import { useBackHandler } from '../../hooks/useBackHandler';
 import type { HabitInput } from '../../hooks/useHabits';
-import { HABIT_DAY_LETTERS, WEEK_ORDER } from '../../utils/habits';
-import { ActivityIcon } from '../ui/ActivityIcon';
+import {
+  DEFAULT_HABIT_COLOR, DEFAULT_HABIT_ICON, HABIT_COLORS, HABIT_DAY_LETTERS, WEEK_ORDER,
+} from '../../utils/habits';
+import { ActivityIcon, ActivityIconPicker } from '../ui/ActivityIcon';
 import { CheckGlyph } from './HabitWeekGrid';
 
 interface Props {
@@ -19,7 +21,7 @@ interface Props {
   tasks: Task[];
 }
 
-/** Crear o editar un hábito: nombre, días de la semana, actividad y tarea. */
+/** Crear o editar un hábito: nombre, días de la semana, actividad, ícono y color. */
 export function NewHabitModal({ isOpen, onClose, onSave, habit, ...rest }: Props) {
   useBackHandler(isOpen, onClose);
 
@@ -60,40 +62,89 @@ function HabitForm({ habit, defaultActivityId, lockActivity, activities, tasks, 
   const [days, setDays] = useState<number[]>(habit?.daysOfWeek ?? []);
   const [activityId, setActivityId] = useState<string | undefined>(habit?.activityId ?? defaultActivityId);
   const [taskId, setTaskId] = useState<string | undefined>(habit?.taskId);
+  const [icon, setIcon] = useState(habit?.icon ?? DEFAULT_HABIT_ICON);
+  const [color, setColor] = useState(habit?.color ?? DEFAULT_HABIT_COLOR);
+  /** Hábito sin título propio: sus días crean tareas-actividad. */
+  const [activityOnly, setActivityOnly] = useState(habit?.activityOnly ?? false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  useBackHandler(pickerOpen, () => setPickerOpen(false));
+
+  const activity = activities.find((a) => a.id === activityId);
+  const pickedTask = taskId ? tasks.find((t) => t.id === taskId) : undefined;
+
+  // Colores propios de hábitos, sin repetir los que ya usa una actividad.
+  const colorOptions = useMemo(
+    () => HABIT_COLORS.filter((c) => !activities.some((a) => a.color.toLowerCase() === c.toLowerCase())),
+    [activities],
+  );
+
+  // Con actividad elegida, ícono y color salen de ella.
+  const shownIcon = activity?.icon ?? icon;
+  const shownColor = activity?.color ?? color;
 
   const eligibleTasks = useMemo(
     () => tasks
-      .filter((t) => !t.completed && !t.isSeparator && !t.isActivityOnly && !!t.title.trim())
+      .filter((t) => !t.completed && !t.isSeparator && !t.isActivityOnly && !t.linkedTaskId && !t.id.startsWith('hbt_') && !!t.title.trim())
+      .filter((t) => !activityId || t.activityId === activityId)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-      .slice(0, 40),
-    [tasks],
+      .slice(0, 60),
+    [tasks, activityId],
   );
 
   const toggleDay = (day: number) => {
     setDays((prev) => (prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day].sort()));
   };
 
+  const pickTask = (task: Task) => {
+    setTaskId(task.id);
+    setName(task.title);
+    setActivityOnly(false);
+    if (task.activityId) setActivityId(task.activityId);
+    setPickerOpen(false);
+  };
+
+  const canCreate = days.length > 0 && (!!name.trim() || !!pickedTask || !!activityId);
+
   const handleSubmit = () => {
-    if (!name.trim() || days.length === 0) return;
+    if (!canCreate) return;
+    const trimmed = name.trim();
+    // Tarea sin actividad: su texto es el del hábito y de sus próximas tareas.
+    const title = trimmed || pickedTask?.title.trim() || activity?.name || '';
+    const linked = pickedTask && pickedTask.activityId === activityId ? pickedTask.id : undefined;
     onSave({
-      name: name.trim(),
+      name: title,
       daysOfWeek: days,
       activityId: activityId || undefined,
-      taskId: taskId || undefined,
+      taskId: linked,
+      activityOnly: !!activityId && (activityOnly || (!trimmed && !pickedTask)),
+      icon: activityId ? undefined : icon,
+      color: activityId ? undefined : color,
     });
   };
 
   return (
     <div className="flex flex-col gap-4">
-      <input
-        type="text"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
-        placeholder="Nombre del hábito"
-        autoFocus
-        className="w-full bg-[#f7f6f9] rounded-xl border-none py-2.5 px-3.5 text-[15px] text-[#333] placeholder:text-[#aaa] outline-none shadow-[inset_2px_2px_5px_#e6e6e6,inset_-2px_-2px_5px_#ffffff]"
-      />
+      <div className="relative">
+        <input
+          type="text"
+          value={name}
+          onChange={(e) => { setName(e.target.value); if (taskId) setTaskId(undefined); setActivityOnly(false); }}
+          onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
+          placeholder="¿Qué hábito quieres crear?"
+          autoFocus={!habit}
+          className="w-full bg-[#f7f6f9] rounded-xl border-none py-2.5 pl-3.5 pr-11 text-[15px] text-[#333] placeholder:text-[#aaa] outline-none shadow-[inset_2px_2px_5px_#e6e6e6,inset_-2px_-2px_5px_#ffffff]"
+        />
+        {!name.trim() && (
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            title="Traer una tarea"
+            className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-transparent border-none cursor-pointer text-[#999] hover:bg-[#f0f0f5] transition-colors"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="7" y1="17" x2="17" y2="7" /><polyline points="9 7 17 7 17 15" /></svg>
+          </button>
+        )}
+      </div>
 
       <div className="flex flex-col gap-2">
         <span className="eyebrow">Días</span>
@@ -106,8 +157,9 @@ function HabitForm({ habit, defaultActivityId, lockActivity, activities, tasks, 
                 type="button"
                 onClick={() => toggleDay(day)}
                 className={`w-9 h-9 rounded-full text-[13px] font-bold border-none cursor-pointer transition-all ${
-                  active ? 'bg-[#7f70ff] text-white shadow-[2px_4px_10px_rgba(127,112,255,0.3)]' : 'bg-[#f4f2fa] text-[#999]'
+                  active ? 'text-white' : 'bg-[#f4f2fa] text-[#999]'
                 }`}
+                style={active ? { background: shownColor, boxShadow: `2px 4px 10px ${shownColor}4d` } : undefined}
               >
                 {HABIT_DAY_LETTERS[day]}
               </button>
@@ -147,39 +199,41 @@ function HabitForm({ habit, defaultActivityId, lockActivity, activities, tasks, 
         </div>
       )}
 
-      <div className="flex flex-col gap-2">
-        <span className="eyebrow">Tarea (opcional)</span>
-        <div className="flex flex-col gap-1 max-h-[160px] overflow-y-auto no-scrollbar">
-          <button
-            type="button"
-            onClick={() => setTaskId(undefined)}
-            className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border-none cursor-pointer text-left ${
-              taskId ? 'bg-white text-[#777]' : 'bg-[#f4f2fa] text-[#333]'
-            }`}
-          >
-            <CheckGlyph color={taskId ? '#c8c8d0' : '#7f70ff'} size={16} />
-            <span className="text-[13px] font-semibold">
-              {activityId ? 'Tarea-actividad de la actividad' : 'Tarea propia del hábito'}
-            </span>
-          </button>
-          {eligibleTasks.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTaskId(t.id)}
-              className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border-none cursor-pointer text-left ${
-                taskId === t.id ? 'bg-[#f4f2fa]' : 'bg-white'
-              }`}
-            >
-              <CheckGlyph color={taskId === t.id ? '#7f70ff' : '#d6d3e3'} size={16} />
-              <span className="text-[13px] font-medium text-[#333] truncate">{t.title}</span>
-            </button>
-          ))}
-        </div>
-        <p className="text-[11px] text-[#a0a0a0] m-0 leading-relaxed">
-          Cada día programado se crea su tarea. Con una tarea elegida se crea un avance y, al completarla, podrás elegir otra.
-        </p>
-      </div>
+      {!activityId && (
+        <>
+          <div className="flex flex-col gap-2">
+            <span className="eyebrow">Color</span>
+            <div className="flex flex-wrap gap-2.5">
+              {colorOptions.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setColor(c)}
+                  aria-label={`Color ${c}`}
+                  aria-pressed={color === c}
+                  className="w-8 h-8 rounded-full border-none cursor-pointer flex items-center justify-center transition-transform"
+                  style={{
+                    background: c,
+                    transform: color === c ? 'scale(1.12)' : undefined,
+                    boxShadow: color === c ? `0 0 0 2.5px #fff, 0 0 0 4.5px ${c}` : undefined,
+                  }}
+                >
+                  {color === c && (
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M20 6L9 17l-5-5" />
+                    </svg>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <span className="eyebrow">Ícono</span>
+            <ActivityIconPicker value={icon} color={color} onChange={setIcon} />
+          </div>
+        </>
+      )}
 
       <div className="flex gap-3">
         <button
@@ -190,12 +244,59 @@ function HabitForm({ habit, defaultActivityId, lockActivity, activities, tasks, 
         </button>
         <button
           onClick={handleSubmit}
-          disabled={!name.trim() || days.length === 0}
+          disabled={!canCreate}
           className="flex-1 border-none py-2.5 rounded-xl text-sm font-semibold cursor-pointer bg-[#7f70ff] text-white shadow-[2px_4px_10px_rgba(127,112,255,0.3)] hover:bg-[#6c5dd4] transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
         >
           {habit ? 'Guardar' : 'Crear'}
         </button>
       </div>
+
+      {/* Selector de tarea para el hábito */}
+      <AnimatePresence>
+        {pickerOpen && (
+          <div
+            className="fixed inset-0 bg-black/40 z-[10000] flex items-end justify-center"
+            onClick={(e) => { e.stopPropagation(); setPickerOpen(false); }}
+          >
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[420px] bg-white rounded-t-[28px] p-5 pb-7 shadow-[0_-10px_40px_rgba(0,0,0,0.15)] max-h-[70vh] flex flex-col"
+            >
+              <div className="w-10 h-1.5 rounded-full bg-[#e0e0e0] mx-auto mb-4 shrink-0" />
+              <p className="text-[16px] font-bold text-[#333] m-0 mb-3 shrink-0">Elegir tarea</p>
+              {eligibleTasks.length === 0 ? (
+                <p className="text-[13px] text-[#999] m-0 pb-2">
+                  {activityId ? 'No hay tareas de esta actividad.' : 'No hay tareas disponibles.'}
+                </p>
+              ) : (
+                <div className="flex flex-col gap-1 overflow-y-auto no-scrollbar">
+                  {eligibleTasks.map((t) => {
+                    const act = activities.find((a) => a.id === t.activityId);
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => pickTask(t)}
+                        className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-[#f7f6f9] border-none cursor-pointer text-left active:scale-[0.99] transition-transform"
+                      >
+                        {act
+                          ? <ActivityIcon icon={act.icon} color={act.color} size={16} className="shrink-0" />
+                          : <CheckGlyph color="#c8c8d0" size={16} />}
+                        <span className="flex-1 min-w-0 text-[14px] font-medium text-[#333] truncate">{t.title}</span>
+                        {act && <span className="text-[11px] text-[#a0a0a0] shrink-0 max-w-[90px] truncate">{act.name}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

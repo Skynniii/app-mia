@@ -214,11 +214,12 @@ secrets. There are no `import.meta.env.*` reads anywhere in `src/`.
   punto de color (tarjetas del Tracker, cuadrícula semanal, pickers, detalle de
   tarea, Timer/Focus y sus listas).
 - El Tracker muestra los dos gráficos de la semana en
-  `TrackerChartsCarousel`: una tarjeta blanca deslizable (sigue al dedo/cursor
-  como las listas) con puntos que marcan la página. `WeeklyCircularChart` y
-  `WeekActivityBarChart` (barras apiladas por día con el color de cada
-  actividad) van sin tarjeta propia. Los cuadritos de la semana son de hábitos
-  (`HabitWeekGrid`).
+  `TrackerChartsCarousel`: páginas deslizables (siguen al dedo/cursor como las
+  listas) con puntos que marcan la página, **sin tarjeta blanca** detrás y con
+  el título "Tiempo registrado" encima. `WeeklyCircularChart` va centrado y
+  `WeekActivityBarChart` dibuja una barra por día con eje Y (horas totales),
+  rejilla y segmentos apilados por actividad: la de mayor duración abajo y la
+  menor arriba. Los cuadritos de la semana son de hábitos (`HabitWeekGrid`).
 - El progreso de una tarea (pendiente o completada) muestra
   `TaskProgressChart`: el mismo gráfico de Estadísticas del Tracker (eje Y,
   rejilla y barras), pero solo con los días que tienen registros (sin días
@@ -232,6 +233,10 @@ secrets. There are no `import.meta.env.*` reads anywhere in `src/`.
 - `useHabits` genera la obligación de cada día programado: con tarea elegida
   crea un avance (`Avanzar en: …` con `linkedTaskId`), con actividad crea la
   tarea-actividad y sin actividad una tarea propia con el nombre del hábito.
+  Todas las tareas del hábito van a la lista vinculada a "Hoy" del Principal
+  (`hoyListId`); los avances conservan la lista de su tarea original. Un hábito
+  de actividad con título (`activityOnly` falso) crea la tarea con ese título y
+  la actividad; sin título (`activityOnly`) crea la tarea-actividad.
   La tarea usa un id fijo (`hbt_{habitId}_{fecha}`) y la ocasión
   `{habitId}_{fecha}`, así recargas y varios dispositivos no duplican nada.
 - Si la obligación queda pendiente, el siguiente día programado la **renueva**
@@ -244,7 +249,17 @@ secrets. There are no `import.meta.env.*` reads anywhere in `src/`.
   `HabitWeekGrid`), `ActivityHabitsCard` debajo de la meta en la vista de la
   actividad, `HabitDetailModal` para estado/programación/historial,
   `NewHabitModal` para crear o editar y `TrackerQuickAdd` en el botón + del
-  Tracker (elegir actividad o hábito).
+  Tracker (elegir actividad o hábito; sin botón Cancelar).
+- `NewHabitModal`: el título es el único campo de texto ("¿Qué hábito quieres
+  crear?") y su flecha trae una tarea existente. Con una tarea de actividad se
+  selecciona esa actividad y el hábito crea avances; con una tarea sin actividad
+  se usa su texto para las tareas del hábito. Sin texto, la actividad elegida
+  basta para crear (tareas-actividad). Desde la vista de una actividad la
+  actividad viene fija y la flecha solo lista sus tareas.
+- Color e ícono propios del hábito (`Habit.icon`, `Habit.color`) solo si no
+  tiene actividad: paleta `HABIT_COLORS` (tonos profundos, sin repetir los de
+  las actividades) e íconos de `ACTIVITY_ICONS`. `habitVisual()` resuelve
+  color/ícono (manda la actividad) y es lo que usan las tarjetas y cuadritos.
 
 ## Sección Calendario
 

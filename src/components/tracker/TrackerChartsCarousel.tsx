@@ -6,9 +6,9 @@ interface Props {
 }
 
 /**
- * Tarjeta blanca con los gráficos del Tracker en páginas deslizables. El
- * contenido sigue al dedo o al cursor como las listas de Tasks; al soltar se
- * asienta en la página más cercana y los puntos de abajo indican cuál se ve.
+ * Gráficos del Tracker en páginas deslizables, sin tarjeta. El contenido sigue
+ * al dedo o al cursor como las listas de Tasks; al soltar se asienta en la
+ * página más cercana y los puntos de abajo indican cuál se ve.
  */
 export function TrackerChartsCarousel({ slides }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -42,7 +42,9 @@ export function TrackerChartsCarousel({ slides }: Props) {
   };
 
   return (
-    <div className="bg-white rounded-[16px] p-4 shadow-[6px_6px_12px_#e6e6e6,-6px_-6px_12px_#ffffff]">
+    <div className="flex flex-col px-1">
+      <p className="eyebrow m-0 mb-2 px-1">Tiempo registrado</p>
+
       <div ref={wrapRef} className="overflow-hidden">
         <motion.div
           drag="x"
@@ -68,7 +70,7 @@ export function TrackerChartsCarousel({ slides }: Props) {
       </div>
 
       {/* Indicador de páginas */}
-      <div className="flex items-center justify-center gap-1 pt-3">
+      <div className="flex items-center justify-center gap-1 pt-1">
         {slides.map((slide, i) => (
           <button
             key={slide.key}

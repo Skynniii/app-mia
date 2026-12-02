@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { Activity, Habit, HabitOccurrence } from '../../types';
 import { isoToDateKey } from '../../hooks/useTimeTracker';
-import { habitCellStatus } from '../../utils/habits';
+import { habitCellStatus, habitVisual } from '../../utils/habits';
 import { hexToRgba } from './trackerUtils';
 import { ActivityIcon } from '../ui/ActivityIcon';
 
@@ -51,8 +51,7 @@ export function HabitWeekGrid({ habits, occurrences, activities, weekStart, toda
       </div>
 
       {habits.map((habit) => {
-        const activity = activities.find((a) => a.id === habit.activityId);
-        const color = activity?.color ?? '#7f70ff';
+        const { color, icon } = habitVisual(habit, activities);
         return (
           <div
             key={habit.id}
@@ -61,8 +60,8 @@ export function HabitWeekGrid({ habits, occurrences, activities, weekStart, toda
             role={onOpenHabit ? 'button' : undefined}
           >
             <span className="w-[22px] shrink-0 flex items-center justify-center" title={habit.name}>
-              {activity
-                ? <ActivityIcon icon={activity.icon} color={color} size={18} />
+              {icon
+                ? <ActivityIcon icon={icon} color={color} size={18} />
                 : <CheckGlyph color={color} />}
             </span>
             {days.map((d) => {

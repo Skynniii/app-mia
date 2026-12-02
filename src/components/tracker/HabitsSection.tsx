@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { Activity, Habit, HabitOccurrence } from '../../types';
-import { dayNameOfKey, habitState } from '../../utils/habits';
+import { dayNameOfKey, habitState, habitVisual } from '../../utils/habits';
 import { ActivityIcon } from '../ui/ActivityIcon';
 import { HabitWeekGrid } from './HabitWeekGrid';
 
@@ -68,8 +68,7 @@ export function HabitsSection({
         <>
           <div className="flex flex-col gap-3">
             {ordered.map((habit) => {
-              const activity = activities.find((a) => a.id === habit.activityId);
-              const color = activity?.color ?? '#7f70ff';
+              const { color, icon } = habitVisual(habit, activities);
               const state = habitState(habit, occurrences, today);
               const line =
                 state.kind === 'done'
@@ -87,8 +86,8 @@ export function HabitsSection({
                     className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
                     style={{ background: `${color}16` }}
                   >
-                    {activity
-                      ? <ActivityIcon icon={activity.icon} color={color} size={21} />
+                    {icon
+                      ? <ActivityIcon icon={icon} color={color} size={21} />
                       : <CheckIcon color={color} />}
                   </span>
                   <div className="flex-1 min-w-0">
