@@ -560,11 +560,6 @@ export function FocusScreen({ onBack, taskLists, tasks, onNotesChange, onDiscard
           {/* Actividad */}
           <div className="border-b border-[#f0f0f5]">
             <button onClick={() => setPickerOpen(true)} className="flex items-center gap-3 py-3 w-full bg-transparent border-none cursor-pointer">
-              {!activity && (
-                <span className="text-[#a0a0a0]">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><line x1="7" y1="7" x2="7.01" y2="7" /></svg>
-                </span>
-              )}
               <ActivityIcon icon={activity?.icon} color={activity?.color ?? '#a0a0a0'} size={20} className="shrink-0" />
               <span className={`flex-1 text-left text-[15px] ${activity ? 'text-[#333]' : 'text-[#aaa]'}`}>{activity?.name ?? 'Seleccionar actividad'}</span>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ccc" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>

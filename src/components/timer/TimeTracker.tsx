@@ -88,32 +88,41 @@ export function TimeTracker({ onMenuClick, onOpenAccount }: Props) {
     }
   }, [tracker.setDraft]);
 
-  // Estado de la tarea al registrar su sesión:
-  // - tarea-actividad: se quita de la lista de tareas
-  // - tarea normal: sincroniza la actividad elegida y, si se completó, la marca
-  // - avance: al completar la sesión, también se marca el avance
+  // Estado de la tarea al terminar de registrar su sesión:
+  // - avance: se marca el avance que llevó al Timer (la tarea original no).
+  // - tarea-actividad: se retira de la lista de tareas.
+  // - tarea normal: sincroniza la actividad elegida y, solo con la pulsación
+  //   larga del check, se completa la tarea y todos sus avances.
+  // - sesión solo de actividad (sin tarea ni descripción): se marca la
+  //   tarea-actividad de esa misma actividad, si la hay.
   const handleTaskAfterSession = (taskId: string | undefined, complete: boolean, avanceTaskId?: string) => {
-    if (taskId) {
-      const task = tasks.find((t) => t.id === taskId);
-      // En una sesión de avance la tarea original se conserva para que acumule
-      // el tiempo registrado (solo se completa el avance).
-      if (task?.isActivityOnly && !avanceTaskId) {
-        tasksColl.remove(taskId);
+    const task = taskId ? tasks.find((t) => t.id === taskId) : undefined;
+    const activityId = tracker.draft.activityId;
+    const now = new Date().toISOString();
+
+    // El avance que llevó al Timer queda hecho al registrar la sesión; la
+    // tarea original solo suma el tiempo.
+    if (avanceTaskId) tasksColl.update(avanceTaskId, { completed: true, completedAt: now });
+
+    if (task) {
+      // Tarea-actividad: al registrar su tiempo se retira de la lista.
+      if (task.isActivityOnly && !avanceTaskId) {
+        tasksColl.remove(task.id);
         return;
       }
-      if (task && tracker.draft.activityId) tasksColl.update(taskId, { activityId: tracker.draft.activityId });
-      // Si la sesión es de un avance, completar solo marca el avance: la tarea
-      // original únicamente suma el tiempo registrado. Al completar la tarea
-      // original se completan también todos sus avances existentes.
-      if (task && complete && !avanceTaskId) {
-        tasksColl.update(taskId, { completed: true, completedAt: new Date().toISOString() });
+      if (activityId && task.activityId !== activityId) tasksColl.update(task.id, { activityId });
+      if (complete) {
+        tasksColl.update(task.id, { completed: true, completedAt: now });
         const next = buildNextRepeatTask(task);
         if (next) tasksColl.add(next);
-        if (uid) void completeTaskAdvances(uid, taskId);
+        if (uid) void completeTaskAdvances(uid, task.id);
       }
+      return;
     }
-    if (complete && avanceTaskId) {
-      tasksColl.update(avanceTaskId, { completed: true, completedAt: new Date().toISOString() });
+
+    if (!avanceTaskId && activityId && !tracker.draft.description.trim()) {
+      const match = tasks.find((t) => t.isActivityOnly && !t.completed && t.activityId === activityId);
+      if (match) tasksColl.remove(match.id);
     }
   };
 
@@ -449,8 +458,9 @@ export function TimeTracker({ onMenuClick, onOpenAccount }: Props) {
             onSaveSession={handleSaveSession}
             onSaveManualSession={async (startMs, endMs) => {
               const taskId = tracker.draft.taskId;
+              const avanceTaskId = tracker.draft.avanceTaskId;
               await tracker.saveManualSession(startMs, endMs);
-              handleTaskAfterSession(taskId, false);
+              handleTaskAfterSession(taskId, false, avanceTaskId);
               tracker.setDraft((d) => ({ ...d, taskId: undefined, avanceTaskId: undefined }));
               setShowFocus(false);
             }}
