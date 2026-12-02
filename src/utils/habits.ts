@@ -1,4 +1,4 @@
-import { deleteField, doc, setDoc, updateDoc } from 'firebase/firestore';
+import { deleteDoc, deleteField, doc, setDoc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { clean } from '../hooks/useFirestoreCollection';
 import { getCollectionStore } from '../hooks/collectionStore';
@@ -82,11 +82,15 @@ export function habitState(habit: Habit, occurrences: HabitOccurrence[], today: 
   if (mine.some((o) => o.date === today && o.status === 'completed')) {
     return { kind: 'done', next: nextScheduledKey(habit, today) };
   }
+  const todayScheduled = isScheduledOn(habit, today);
+  // Solo es "pendiente para hoy" la obligación de hoy o la de un día pasado
+  // cuando hoy también toca: si hoy no está programado, el hábito no tiene
+  // nada pendiente hoy (la obligación se renueva en el siguiente día).
   const pending = mine
-    .filter((o) => o.status === 'pending')
+    .filter((o) => o.status === 'pending' && o.date <= today)
     .sort((a, b) => (a.date < b.date ? 1 : -1))[0];
-  if (pending) {
-    return { kind: 'pending', since: pending.date, todayScheduled: isScheduledOn(habit, today) };
+  if (pending && (todayScheduled || pending.date === today)) {
+    return { kind: 'pending', since: pending.date, todayScheduled };
   }
   return { kind: 'off', next: nextScheduledKey(habit, today) };
 }
@@ -100,15 +104,19 @@ export function habitCellStatus(
   today: string,
 ): HabitCellStatus {
   const occ = occurrences.find((o) => o.id === occurrenceId(habit.id, dateKey));
-  if (occ) {
-    if (occ.status === 'completed') return 'done';
-    return occ.status === 'pending' ? 'pending' : 'missed';
-  }
-  if (!isScheduledOn(habit, dateKey)) return 'none';
-  if (dateKey > today) return 'scheduled';
+  if (occ?.status === 'completed') return 'done';
+  const scheduled = isScheduledOn(habit, dateKey);
+  // Un día futuro nunca es "perdido": aún no ha llegado.
+  if (dateKey > today) return scheduled ? 'scheduled' : 'none';
+  // Si el hábito ya no toca ese día, el día no cuenta (ni siquiera atrasado).
+  if (!scheduled) return 'none';
+  // El día de hoy solo está pendiente o programado: la obligación perdida se
+  // vuelve a generar el mismo día.
+  if (dateKey === today) return occ?.status === 'pending' ? 'pending' : 'scheduled';
+  if (occ) return occ.status === 'pending' ? 'pending' : 'missed';
   const createdKey = habit.createdAt ? toDateKey(new Date(habit.createdAt)) : dateKey;
   if (dateKey < createdKey) return 'none';
-  return dateKey === today ? 'scheduled' : 'missed';
+  return 'missed';
 }
 
 // ─── Firestore ───
@@ -129,13 +137,18 @@ export async function reconcileHabits(uid: string): Promise<void> {
   const habits = read<Habit>(uid, 'habits');
   const occurrences = read<HabitOccurrence>(uid, 'habitOccurrences');
   const tasks = read<Task>(uid, 'tasks');
+  const today = todayKey();
   const now = new Date().toISOString();
 
   for (const occ of occurrences) {
     if (occ.status !== 'pending' || !occ.taskId) continue;
     const task = tasks.find((t) => t.id === occ.taskId);
     if (!task) {
-      await updateDoc(occRef(uid, occ.id), { status: 'missed', updatedAt: now });
+      // Solo un día que ya pasó puede quedar perdido: el de hoy se vuelve a
+      // generar y el de un día futuro todavía no ha llegado.
+      if (occ.date < today) {
+        await updateDoc(occRef(uid, occ.id), { status: 'missed', updatedAt: now });
+      }
     } else if (task.completed) {
       await updateDoc(occRef(uid, occ.id), {
         status: 'completed', completedAt: task.completedAt ?? now, updatedAt: now,
@@ -202,12 +215,19 @@ async function ensureTodayObligation(uid: string, habit: Habit, today: string): 
   const now = new Date().toISOString();
   const todayId = occurrenceId(habit.id, today);
   const occurrences = read<HabitOccurrence>(uid, 'habitOccurrences');
-  if (occurrences.some((o) => o.id === todayId)) return;
-
   const tasks = read<Task>(uid, 'tasks');
+  const existing = occurrences.find((o) => o.id === todayId);
+  if (existing) {
+    if (existing.status === 'completed') return;
+    const existingTask = existing.taskId ? tasks.find((t) => t.id === existing.taskId) : undefined;
+    if (existingTask?.completed) return;
+    // Una ocasión de hoy perdida (o cuya tarea desapareció) se genera de nuevo.
+    if (existing.status === 'pending' && existingTask) return;
+  }
+
   const lists = read<TaskList>(uid, 'taskLists');
   const open = occurrences
-    .filter((o) => o.habitId === habit.id && o.status === 'pending')
+    .filter((o) => o.habitId === habit.id && o.status === 'pending' && o.date <= today)
     .sort((a, b) => (a.date < b.date ? 1 : -1))[0];
   const openTask = open?.taskId ? tasks.find((t) => t.id === open.taskId && !t.completed) : undefined;
 
@@ -217,7 +237,7 @@ async function ensureTodayObligation(uid: string, habit: Habit, today: string): 
     taskId = openTask.id;
     // Las tareas de hábitos no llevan fecha: viven en la lista de "Hoy".
     await updateDoc(taskRef(uid, taskId), { scheduledDate: deleteField(), updatedAt: now });
-    for (const occ of occurrences.filter((o) => o.habitId === habit.id && o.status === 'pending')) {
+    for (const occ of occurrences.filter((o) => o.habitId === habit.id && o.status === 'pending' && o.date <= today)) {
       await updateDoc(occRef(uid, occ.id), { status: 'missed', updatedAt: now });
     }
   } else {
@@ -247,6 +267,15 @@ async function ensureTodayObligation(uid: string, habit: Habit, today: string): 
   }));
 }
 
+/** Retira una obligación pendiente que ya no aplica: su tarea y su ocasión. */
+async function removePendingObligation(uid: string, occ: HabitOccurrence): Promise<void> {
+  if (occ.taskId && occ.taskId.startsWith('hbt_')) {
+    const task = read<Task>(uid, 'tasks').find((t) => t.id === occ.taskId);
+    if (task && !task.completed) await deleteDoc(taskRef(uid, occ.taskId));
+  }
+  await deleteDoc(occRef(uid, occ.id));
+}
+
 /**
  * Refleja los cambios de un hábito en el día de hoy: si hoy pasa a ser un día
  * programado crea su obligación, y si cambia el nombre o la actividad actualiza
@@ -255,10 +284,16 @@ async function ensureTodayObligation(uid: string, habit: Habit, today: string): 
 export async function syncHabitToday(uid: string, habit: Habit): Promise<void> {
   if (!uid || habit.paused) return;
   const today = todayKey();
-  if (!isScheduledOn(habit, today)) return;
-
   const occ = read<HabitOccurrence>(uid, 'habitOccurrences')
     .find((o) => o.id === occurrenceId(habit.id, today));
+
+  // Hoy dejó de ser un día del hábito: se retira la obligación pendiente de hoy
+  // (y su tarea) para que no siga apareciendo como "Pendiente para hoy".
+  if (!isScheduledOn(habit, today)) {
+    if (occ?.status === 'pending') await removePendingObligation(uid, occ);
+    return;
+  }
+
   if (!occ) {
     await ensureTodayObligation(uid, habit, today);
     return;

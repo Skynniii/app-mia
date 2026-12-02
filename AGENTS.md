@@ -263,8 +263,16 @@ secrets. There are no `import.meta.env.*` reads anywhere in `src/`.
 - La programación del detalle es **solo lectura** (los días se muestran como
   indicadores, sin botones): se edita únicamente con el lápiz de la cabecera,
   que abre `NewHabitModal`. Al guardar, `syncHabitToday` refleja el cambio hoy
-  mismo: crea la obligación si hoy pasa a ser un día del hábito y actualiza el
-  título y la actividad de la tarea pendiente de hoy.
+  mismo: crea la obligación si hoy pasa a ser un día del hábito, actualiza el
+  título y la actividad de la tarea pendiente de hoy y, si hoy **deja** de ser
+  un día del hábito, retira la obligación pendiente de hoy (ocasión y tarea
+  `hbt_`) para que no siga como "Pendiente para hoy".
+- `habitState` solo muestra "Pendiente para hoy" cuando hoy es un día
+  programado (o la obligación es de hoy); un día pasado pendiente de un hábito
+  que no toca hoy aparece como "Nada para hoy". `habitCellStatus` nunca marca
+  como perdido un día futuro ni un día que ya no está programado: los días que
+  se quitan de la programación dejan de contar en los cuadritos y en la
+  consistencia (los cumplidos se conservan).
 - Cuadritos (`HabitWeekGrid`) y consistencia (`HabitConsistencyGraph`) comparten
   el mismo lenguaje: fondo gris con el borde del color del hábito en los días
   programados y, al cumplirse, relleno tenue con el borde y el check en color

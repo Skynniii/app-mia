@@ -84,7 +84,7 @@ export function useHabitsSync(): string {
   useEffect(() => {
     if (!uid || !habitsReady || !occReady || !tasksReady || !listsReady) return;
     void run();
-  }, [uid, habitsReady, occReady, tasksReady, listsReady, run, habits, occurrences, tasks, lists]);
+  }, [uid, habitsReady, occReady, tasksReady, listsReady, run, habits, occurrences, tasks, lists, today]);
 
   return today;
 }
