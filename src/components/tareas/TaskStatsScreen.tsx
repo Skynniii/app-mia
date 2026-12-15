@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { Activity, Task, TaskList, TimeSession } from '../../types';
 import { useBackHandler } from '../../hooks/useBackHandler';
-import { dayLabel, isoToDateKey } from '../../hooks/useTimeTracker';
+import { dayLabel, formatClock, isoToDateKey } from '../../hooks/useTimeTracker';
 import { formatDuration } from '../tracker/trackerUtils';
 import { TaskProgressChart } from './TaskProgressChart';
 import { TaskConsistencyGraph } from './TaskConsistencyGraph';
@@ -54,6 +54,7 @@ export function TaskStatsScreen({
 }: Props) {
   useBackHandler(true, onBack);
   const [openSessionId, setOpenSessionId] = useState<string | null>(null);
+  const [openDayKey, setOpenDayKey] = useState<string | null>(null);
   const openSession = openSessionId ? sessions.find((s) => s.id === openSessionId) ?? null : null;
 
   const stats = useMemo(() => {
@@ -101,7 +102,23 @@ export function TaskStatsScreen({
     () => [...sessions].sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime()),
     [sessions],
   );
-  const maxSession = Math.max(...ordered.map((s) => s.duration), 1);
+  // Registros agrupados por día: el total del día es lo que se compara con
+  // «Mejor día» y con «Tiempo por día».
+  const dayGroups = useMemo(() => {
+    const map = new Map<string, TimeSession[]>();
+    for (const s of ordered) {
+      const key = isoToDateKey(s.startTime);
+      const list = map.get(key);
+      if (list) list.push(s);
+      else map.set(key, [s]);
+    }
+    return Array.from(map, ([key, list]) => ({
+      key,
+      list,
+      total: list.reduce((sum, s) => sum + s.duration, 0),
+    }));
+  }, [ordered]);
+  const maxDay = Math.max(...dayGroups.map((d) => d.total), 1);
 
   const metrics = [
     { label: 'Tiempo total', value: formatDuration(stats.totalSeconds) },
@@ -174,28 +191,57 @@ export function TaskStatsScreen({
             >
               Registros
             </CardSectionTitle>
-              {ordered.map((s, i) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setOpenSessionId(s.id)}
-                  className={`w-full text-left flex items-center gap-3 px-4 py-3.5 bg-transparent border-none cursor-pointer active:bg-[#fafafa] transition-colors ${i > 0 ? 'border-t border-[#f2f2f2]' : ''}`}
-                >
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[14px] font-medium text-[#333] m-0 capitalize truncate">{dayLabel(isoToDateKey(s.startTime))}</p>
-                    <div className="h-1 rounded-full bg-[#f0f0f0] overflow-hidden mt-1.5">
-                      <motion.div
-                        initial={{ width: 0 }}
-                        animate={{ width: `${Math.max(2, (s.duration / maxSession) * 100)}%` }}
-                        transition={{ duration: 0.6, delay: 0.04 + i * 0.02, ease: [0.22, 1, 0.36, 1] }}
-                        className="h-full rounded-full"
-                        style={{ background: color }}
-                      />
-                    </div>
+              {dayGroups.map((day, i) => {
+                const single = day.list.length === 1;
+                const expanded = openDayKey === day.key;
+                return (
+                  <div key={day.key} className={i > 0 ? 'border-t border-[#f2f2f2]' : ''}>
+                    <button
+                      type="button"
+                      onClick={() => (single ? setOpenSessionId(day.list[0].id) : setOpenDayKey(expanded ? null : day.key))}
+                      className="w-full text-left flex items-center gap-3 px-4 py-3.5 bg-transparent border-none cursor-pointer active:bg-[#fafafa] transition-colors"
+                    >
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[14px] font-medium text-[#333] m-0 capitalize truncate">{dayLabel(day.key)}</p>
+                        <div className="h-1 rounded-full bg-[#f0f0f0] overflow-hidden mt-1.5">
+                          <motion.div
+                            initial={{ width: 0 }}
+                            animate={{ width: `${Math.max(2, (day.total / maxDay) * 100)}%` }}
+                            transition={{ duration: 0.6, delay: 0.04 + i * 0.02, ease: [0.22, 1, 0.36, 1] }}
+                            className="h-full rounded-full"
+                            style={{ background: color }}
+                          />
+                        </div>
+                      </div>
+                      <span className="text-[13px] font-semibold text-[#555] tabular-nums shrink-0">{formatDuration(day.total)}</span>
+                      {!single && (
+                        <svg
+                          width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#bbb" strokeWidth="2.5"
+                          strokeLinecap="round" strokeLinejoin="round"
+                          className={`shrink-0 transition-transform ${expanded ? 'rotate-90' : ''}`}
+                        >
+                          <path d="M9 18l6-6-6-6" />
+                        </svg>
+                      )}
+                    </button>
+                    {!single && expanded && (
+                      <div className="pb-1">
+                        {day.list.map((s) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() => setOpenSessionId(s.id)}
+                            className="w-full flex items-center justify-between gap-3 pl-8 pr-4 py-2 bg-transparent border-none cursor-pointer active:bg-[#fafafa] transition-colors"
+                          >
+                            <span className="text-[13px] text-[#777] tabular-nums">{formatClock(s.startTime)} – {formatClock(s.endTime)}</span>
+                            <span className="text-[13px] font-semibold text-[#555] tabular-nums shrink-0">{formatDuration(s.duration)}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  <span className="text-[13px] font-semibold text-[#555] tabular-nums shrink-0">{formatDuration(s.duration)}</span>
-                </button>
-              ))}
+                );
+              })}
           </div>
         </div>
       </div>
