@@ -336,11 +336,11 @@ export function getBiweeklyLabel(offset = 0): string {
 
 // ===== Tiempo por tareas para una actividad =====
 
-export function getTimeByTasks(sessions: TimeSession[], tasks: Task[], activityId: string): { taskName: string; totalSeconds: number; lastSessionDate: string }[] {
+export function getTimeByTasks(sessions: TimeSession[], tasks: Task[], activityId: string): { taskId?: string; taskName: string; totalSeconds: number; lastSessionDate: string }[] {
   const actSessions = sessions.filter((s) => s.activityId === activityId);
   // Se agrupa por el nombre de la tarea: las sesiones de tareas ya eliminadas o
   // sin título (tareas-actividad) se recogen en una sola fila "Sin tareas".
-  const taskMap = new Map<string, { totalSeconds: number; lastSessionDate: string }>();
+  const taskMap = new Map<string, { taskId?: string; totalSeconds: number; lastSessionDate: string }>();
 
   for (const s of actSessions) {
     const task = s.taskId ? tasks.find((t) => t.id === s.taskId) : undefined;
@@ -348,16 +348,17 @@ export function getTimeByTasks(sessions: TimeSession[], tasks: Task[], activityI
     const existing = taskMap.get(key);
     if (existing) {
       existing.totalSeconds += s.duration;
+      if (!existing.taskId && task) existing.taskId = task.id;
       if (new Date(s.startTime) > new Date(existing.lastSessionDate)) {
         existing.lastSessionDate = s.startTime;
       }
     } else {
-      taskMap.set(key, { totalSeconds: s.duration, lastSessionDate: s.startTime });
+      taskMap.set(key, { taskId: task?.id, totalSeconds: s.duration, lastSessionDate: s.startTime });
     }
   }
 
   const result = Array.from(taskMap.entries()).map(([taskName, data]) => ({
-    taskName, totalSeconds: data.totalSeconds, lastSessionDate: data.lastSessionDate,
+    taskId: data.taskId, taskName, totalSeconds: data.totalSeconds, lastSessionDate: data.lastSessionDate,
   }));
 
   // De la tarea con más tiempo registrado a la que menos.

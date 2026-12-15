@@ -10,6 +10,8 @@ interface Props {
   color: string;
   /** Una sola vista con todos los registros, sin selector de temporalidad. */
   singleView?: boolean;
+  /** Título centrado (pantalla de estadísticas de una tarea). */
+  centeredTitle?: boolean;
 }
 
 type Range = 'year' | 'semester' | 'quarter' | 'month';
@@ -26,7 +28,7 @@ const RANGES: { key: Range; label: string; months: number }[] = [
  * sesiones. La temporalidad por defecto es anual y las horas siguen el formato
  * (12 h / 24 h) elegido en la app.
  */
-export function HourlyFrequencyChart({ sessions, color, singleView = false }: Props) {
+export function HourlyFrequencyChart({ sessions, color, singleView = false, centeredTitle = false }: Props) {
   const [range, setRange] = useState<Range>('year');
   const { settings } = useSettings();
 
@@ -56,7 +58,7 @@ export function HourlyFrequencyChart({ sessions, color, singleView = false }: Pr
 
   return (
     <div className="bg-white p-4 rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff]">
-      <p className="eyebrow m-0 mb-2">Frecuencia horaria</p>
+      <p className={`eyebrow m-0 mb-2 ${centeredTitle ? 'text-center' : ''}`}>Frecuencia horaria</p>
 
       {/* Temporalidad (en la vista única se muestran todos los registros) */}
       {!singleView && (

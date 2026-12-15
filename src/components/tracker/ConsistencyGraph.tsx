@@ -5,9 +5,12 @@ import type { Activity, TimeSession } from '../../types';
 interface Props {
   sessions: TimeSession[];
   activity: Activity;
+  /** Días con registro y mejor racha: se muestran bajo la cuadrícula. */
+  activeDays?: number;
+  bestStreak?: number;
 }
 
-export function ConsistencyGraph({ sessions, activity }: Props) {
+export function ConsistencyGraph({ sessions, activity, activeDays, bestStreak }: Props) {
   const data = useMemo(() => getConsistencyData(sessions, activity.id), [sessions, activity.id]);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -95,6 +98,12 @@ export function ConsistencyGraph({ sessions, activity }: Props) {
           </div>
         </div>
       </div>
+
+      {(activeDays != null || bestStreak != null) && (
+        <p className="text-[12px] text-[#8b8b98] m-0 mt-3 text-center">
+          {activeDays ?? 0} {activeDays === 1 ? 'día activo' : 'días activos'} · Mejor racha: {bestStreak ?? 0} {bestStreak === 1 ? 'día' : 'días'}
+        </p>
+      )}
     </div>
   );
 }

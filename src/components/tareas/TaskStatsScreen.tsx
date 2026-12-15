@@ -26,9 +26,22 @@ function daysBetween(a: string, b: string): number {
   return Math.round((Date.UTC(by, bm - 1, bd) - Date.UTC(ay, am - 1, ad)) / 86400000);
 }
 
+const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+/** "12 de oct del 2026". */
+function bestDayLabel(key: string): string {
+  const [year, month, day] = key.split('-').map(Number);
+  return `${day} de ${MONTHS[month - 1]} del ${year}`;
+}
+
+/** Línea gris ancha que separa los bloques de la pantalla. */
+function BigDivider() {
+  return <div aria-hidden className="h-[6px] rounded-full bg-[#e7e3f0]" />;
+}
+
 /**
- * Estadísticas de una tarea: métricas, gráfico de progreso, consistencia por
- * meses, frecuencia horaria y los registros con su peso relativo.
+ * Estadísticas de una tarea: su nombre y actividad, métricas, tiempo por día,
+ * consistencia por meses con registros, frecuencia horaria y los registros.
  */
 export function TaskStatsScreen({ task, sessions, activity, color, onBack }: Props) {
   useBackHandler(true, onBack);
@@ -66,6 +79,16 @@ export function TaskStatsScreen({ task, sessions, activity, color, onBack }: Pro
       prev = day;
     }
 
+    // Mejor día: el de más tiempo registrado.
+    let bestDayKey = '';
+    let bestDaySeconds = 0;
+    byDay.forEach((total, key) => {
+      if (total > bestDaySeconds) {
+        bestDaySeconds = total;
+        bestDayKey = key;
+      }
+    });
+
     return {
       totalSeconds,
       sessionCount,
@@ -73,6 +96,8 @@ export function TaskStatsScreen({ task, sessions, activity, color, onBack }: Pro
       activeDays: days.length,
       current,
       best,
+      bestDayKey,
+      bestDaySeconds,
     };
   }, [sessions]);
 
@@ -84,8 +109,8 @@ export function TaskStatsScreen({ task, sessions, activity, color, onBack }: Pro
 
   const metrics = [
     { label: 'Tiempo total', value: formatDuration(stats.totalSeconds) },
-    { label: 'Sesiones', value: String(stats.sessionCount) },
-    { label: 'Promedio por sesión', value: formatDuration(stats.avgSeconds) },
+    { label: 'Sesiones totales', value: String(stats.sessionCount) },
+    { label: 'Promedio/sesión', value: formatDuration(stats.avgSeconds) },
     { label: 'Días activos', value: String(stats.activeDays) },
     { label: 'Racha actual', value: `${stats.current} ${stats.current === 1 ? 'día' : 'días'}` },
     { label: 'Mejor racha', value: `${stats.best} ${stats.best === 1 ? 'día' : 'días'}` },
@@ -99,51 +124,68 @@ export function TaskStatsScreen({ task, sessions, activity, color, onBack }: Pro
       transition={screenTransition}
       className="absolute inset-0 z-[1100] bg-[#f7f6f9] flex flex-col"
     >
-      <div className="flex items-center gap-2 px-3 pb-3 bg-white border-b border-[#f0f0f5] shrink-0" style={{ paddingTop: DETAIL_HEADER_TOP }}>
+      <div className="flex items-center gap-2 px-3 pb-3 bg-white shrink-0" style={{ paddingTop: DETAIL_HEADER_TOP }}>
         <BackButton onClick={onBack} />
         <span className="text-[17px] font-bold text-[#1c1c23] tracking-[-0.02em]">Estadísticas</span>
       </div>
 
-      <div className="flex-1 overflow-y-auto no-scrollbar px-2 pb-10">
-        <div className="flex flex-col gap-4 mt-3">
-          {/* Tarea y actividad */}
-          <div className="px-2">
-            <p className="text-[17px] font-bold text-[#1c1c23] m-0 leading-snug">{task.title}</p>
-            {activity && (
-              <div className="flex items-center gap-2 mt-1.5">
-                <ActivityIcon icon={activity.icon} color={activity.color} size={16} className="shrink-0" />
-                <span className="text-[13px] text-[#777]">{activity.name}</span>
-              </div>
+      <div className="flex-1 overflow-y-auto no-scrollbar pb-10">
+        {/* Tarea y actividad: el mismo estilo del detalle, sin edición */}
+        <div className="bg-white px-5 pb-4">
+          <h1 className="text-[20px] font-bold leading-snug text-[#2b2b2b] m-0">{task.title}</h1>
+          {activity && (
+            <div className="flex items-center gap-2 mt-1.5">
+              <ActivityIcon icon={activity.icon} color={activity.color} size={16} className="shrink-0" />
+              <span className="text-[13px] text-[#777]">{activity.name}</span>
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-4 px-2 mt-3">
+          <BigDivider />
+
+          {/* Métricas */}
+          <div className="flex flex-col gap-2">
+            <p className="text-[12px] font-bold uppercase tracking-[0.08em] text-[#57525f] m-0 px-1">Métricas</p>
+            <div className="bg-white rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff] overflow-hidden">
+              {metrics.map((m, i) => (
+                <div key={m.label} className={`flex items-center justify-between px-4 py-3.5 ${i > 0 ? 'border-t border-[#f2f2f2]' : ''}`}>
+                  <p className="text-[15px] font-semibold text-[#333] m-0">{m.label}</p>
+                  <span className="text-[15px] text-[#8b8b98] tabular-nums shrink-0">{m.value}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <BigDivider />
+
+          {/* Tiempo por día */}
+          <div className="bg-white p-3 rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff]">
+            <TaskProgressChart sessions={sessions} color={color} height={190} />
+            {stats.bestDayKey && (
+              <p className="text-[12px] text-[#8b8b98] m-0 mt-2 text-center">
+                Mejor día: <span className="font-semibold text-[#555]">{bestDayLabel(stats.bestDayKey)}</span> · {formatDuration(stats.bestDaySeconds)}
+              </p>
             )}
           </div>
 
-          {/* Métricas */}
-          <div className="grid grid-cols-2 gap-2">
-            {metrics.map((m) => (
-              <div key={m.label} className="bg-white rounded-[16px] px-4 py-3 shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff]">
-                <p className="text-[10px] font-bold uppercase tracking-[0.07em] text-[#a0a0a0] m-0">{m.label}</p>
-                <p className="text-[18px] font-bold text-[#1c1c23] m-0 mt-1 tabular-nums tracking-[-0.02em]">{m.value}</p>
-              </div>
-            ))}
-          </div>
+          <BigDivider />
 
-          {/* Progreso */}
-          <div className="bg-white p-3 rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff]">
-            <TaskProgressChart sessions={sessions} color={color} height={190} />
-          </div>
+          {/* Consistencia: solo los meses con registros */}
+          <TaskConsistencyGraph sessions={sessions} color={color} activeDays={stats.activeDays} bestStreak={stats.best} />
 
-          {/* Consistencia por meses */}
-          <TaskConsistencyGraph sessions={sessions} color={color} />
+          <BigDivider />
 
           {/* Frecuencia horaria con todos los registros */}
-          <HourlyFrequencyChart sessions={sessions} color={color} singleView />
+          <HourlyFrequencyChart sessions={sessions} color={color} singleView centeredTitle />
+
+          <BigDivider />
 
           {/* Registros: día y tiempo, con su peso relativo */}
           <div>
-            <div className="flex items-center gap-3 px-1 pb-2">
-              <div className="flex-1 h-px bg-[#eceaf3]" />
-              <span className="text-[12px] font-bold uppercase tracking-wider text-[#a0a0a0]">Registros</span>
-              <div className="flex-1 h-px bg-[#eceaf3]" />
+            <div className="flex items-center justify-between px-1 pb-2">
+              <span className="text-[15px] font-bold text-[#333]">Tiempo total</span>
+              <span className="text-[15px] font-bold text-[#333] tabular-nums">{formatDuration(stats.totalSeconds)}</span>
             </div>
             <div className="bg-white rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff] overflow-hidden">
               {ordered.map((s, i) => (

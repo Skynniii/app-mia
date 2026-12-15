@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef, useEffect } from 'react';
 import type { TimeSession } from '../../types';
 import { isoToDateKey } from '../../hooks/useTimeTracker';
 import { hexToRgba } from '../tracker/trackerUtils';
@@ -6,84 +6,130 @@ import { hexToRgba } from '../tracker/trackerUtils';
 interface Props {
   sessions: TimeSession[];
   color: string;
+  /** Días con registro y mejor racha: se muestran bajo la cuadrícula. */
+  activeDays?: number;
+  bestStreak?: number;
 }
 
-/** 4 grados de intensidad, del más claro (menos tiempo) al más fuerte. */
-const ALPHAS = [0.22, 0.45, 0.7, 1];
+/** 6 niveles de intensidad: del más claro (menos tiempo) al más fuerte. */
+const LEVEL_ALPHAS = [0.18, 0.34, 0.5, 0.66, 0.83, 1];
 
-type Cell = { key: string; total: number } | null;
+type Day = { date: string; total: number };
 
 /**
- * Consistencia de una tarea: un bloque por mes con registros, con las semanas
- * como columnas y los días como filas. Cada día es un círculo cuyo color sube
- * de intensidad según el tiempo registrado ese día.
+ * Consistencia de una tarea: el mismo gráfico del Tracker, pero solo con los
+ * meses que tienen registros de la tarea (del día 1 al último de cada mes),
+ * seguidos unos de otros en una sola cuadrícula.
  */
-export function TaskConsistencyGraph({ sessions, color }: Props) {
-  const { months, max } = useMemo(() => {
+export function TaskConsistencyGraph({ sessions, color, activeDays, bestStreak }: Props) {
+  const { data, maxTotal } = useMemo(() => {
     const daily = new Map<string, number>();
     for (const s of sessions) {
-      const k = isoToDateKey(s.startTime);
-      daily.set(k, (daily.get(k) ?? 0) + s.duration);
+      const key = isoToDateKey(s.startTime);
+      daily.set(key, (daily.get(key) ?? 0) + s.duration);
     }
-    const maxDay = Math.max(...daily.values(), 1);
 
     const monthKeys = Array.from(new Set(Array.from(daily.keys()).map((k) => k.slice(0, 7)))).sort();
-
-    const blocks = monthKeys.map((monthKey) => {
+    const days: Day[] = [];
+    for (const monthKey of monthKeys) {
       const [year, month] = monthKey.split('-').map(Number);
-      const first = new Date(year, month - 1, 1);
       const daysInMonth = new Date(year, month, 0).getDate();
-      // Lunes = 0, para que cada columna sea una semana completa.
-      const offset = (first.getDay() + 6) % 7;
-      const cells: Cell[] = [];
-      for (let i = 0; i < offset; i++) cells.push(null);
       for (let d = 1; d <= daysInMonth; d++) {
-        const key = `${monthKey}-${String(d).padStart(2, '0')}`;
-        cells.push({ key, total: daily.get(key) ?? 0 });
+        const date = `${monthKey}-${String(d).padStart(2, '0')}`;
+        days.push({ date, total: daily.get(date) ?? 0 });
       }
-      while (cells.length % 7 !== 0) cells.push(null);
-      const weeks: Cell[][] = [];
-      for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
-      return {
-        key: monthKey,
-        label: first.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' }),
-        weeks,
-      };
-    });
+    }
 
-    return { months: blocks, max: maxDay };
+    return { data: days, maxTotal: Math.max(...days.map((d) => d.total), 1) };
   }, [sessions]);
 
-  if (months.length === 0) return null;
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Auto-scroll a la derecha (último día con registros)
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollLeft = scrollRef.current.scrollWidth;
+    }
+  }, [data]);
+
+  // Agrupar por semana (7 días desde el día 1 del primer mes con registros)
+  const weeks = useMemo(() => {
+    const result: Day[][] = [];
+    for (let w = 0; w < Math.ceil(data.length / 7); w++) {
+      result.push(data.slice(w * 7, w * 7 + 7));
+    }
+    return result;
+  }, [data]);
+
+  // La etiqueta de cada mes se ubica sobre la columna donde cae su día 1
+  const monthLabels = useMemo(() => {
+    const labels: { weekIdx: number; label: string }[] = [];
+    weeks.forEach((week, wIdx) => {
+      const firstOfMonth = week.find((day) => new Date(day.date + 'T00:00:00').getDate() === 1);
+      if (firstOfMonth) {
+        labels.push({ weekIdx: wIdx, label: new Date(firstOfMonth.date + 'T00:00:00').toLocaleDateString('es-CO', { month: 'short' }) });
+      }
+    });
+    return labels;
+  }, [weeks]);
+
+  function getColor(day: Day): string {
+    if (day.total === 0) return '#f0f0f0';
+    const intensity = Math.min(1, day.total / maxTotal);
+    const level = Math.min(LEVEL_ALPHAS.length - 1, Math.floor(intensity * LEVEL_ALPHAS.length));
+    return hexToRgba(color, LEVEL_ALPHAS[level]);
+  }
+
+  const cellSize = 22;
+  const gap = 3;
+
+  if (data.length === 0) return null;
 
   return (
     <div className="bg-white p-4 rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff]">
       <p className="eyebrow m-0 mb-3 text-center">Consistencia</p>
-      <div className="flex flex-col gap-4">
-        {months.map((m) => (
-          <div key={m.key}>
-            <p className="text-[11px] font-semibold text-[#999] m-0 mb-1.5 capitalize">{m.label}</p>
-            <div className="flex gap-1.5 justify-center">
-              {m.weeks.map((week, wi) => (
-                <div key={wi} className="flex flex-col gap-1.5">
-                  {week.map((day, di) => {
-                    if (!day) return <div key={di} className="w-3 h-3 rounded-full" />;
-                    const level = day.total > 0 ? Math.min(ALPHAS.length - 1, Math.floor((day.total / max) * ALPHAS.length)) : -1;
-                    return (
-                      <div
-                        key={di}
-                        className="w-3 h-3 rounded-full"
-                        style={{ background: level < 0 ? '#f0f0f0' : hexToRgba(color, ALPHAS[level]) }}
-                        title={`${day.key}: ${day.total > 0 ? Math.round(day.total / 60) + 'm' : 'sin actividad'}`}
-                      />
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
+
+      <div ref={scrollRef} className="overflow-x-auto no-scrollbar">
+        <div className="inline-flex flex-col gap-1">
+          {/* Etiquetas de meses */}
+          <div className="flex gap-[3px] mb-0.5 relative h-[14px] min-w-fit">
+            {monthLabels.map((ml, i) => (
+              <span
+                key={i}
+                className="text-[9px] text-[#aaa] absolute whitespace-nowrap"
+                style={{ left: ml.weekIdx * (cellSize + gap) }}
+              >
+                {ml.label}
+              </span>
+            ))}
           </div>
-        ))}
+          {/* Grid de semanas */}
+          <div className="flex gap-[3px] min-w-fit">
+            {weeks.map((week, wIdx) => (
+              <div key={wIdx} className="flex flex-col gap-[3px]">
+                {week.map((day, dIdx) => (
+                  <div
+                    key={dIdx}
+                    className="rounded-[3px]"
+                    style={{
+                      width: cellSize,
+                      height: cellSize,
+                      background: getColor(day),
+                    }}
+                    title={`${day.date}: ${day.total > 0 ? Math.round(day.total / 60) + 'm' : 'sin actividad'}`}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
+
+      {(activeDays != null || bestStreak != null) && (
+        <p className="text-[12px] text-[#8b8b98] m-0 mt-3 text-center">
+          {activeDays ?? 0} {activeDays === 1 ? 'día activo' : 'días activos'} · Mejor racha: {bestStreak ?? 0} {bestStreak === 1 ? 'día' : 'días'}
+        </p>
+      )}
     </div>
   );
 }

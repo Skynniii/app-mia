@@ -7,7 +7,7 @@ const UNIT: Record<RepeatConfig['frequency'], [string, string]> = {
   yearly: ['año', 'años'],
 };
 
-const DAY_SHORT = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+const DAY_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
 /** Cada cuánto se repite una tarea: "Cada día", "Cada 2 semanas · L X V". */
 export function repeatLabel(repeat: RepeatConfig): string {

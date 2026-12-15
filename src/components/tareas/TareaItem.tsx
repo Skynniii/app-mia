@@ -392,19 +392,20 @@ export const TareaItem = memo(forwardRef<HTMLLIElement, Props>(({ task, onToggle
           </span>
         </button>
       ) : (
-        // Estrella y barras comparten sitio: al entrar en modo reordenar la
-        // estrella gira y se encoge mientras salen las barras (y al revés).
-        <div className="flex-none w-[38px] h-[38px] -my-2 ml-1 flex items-center justify-center">
+        // Estrella y barras comparten el mismo centro: la estrella gira sobre su
+        // eje y se convierte en las barras (que llegan girando en el mismo
+        // sentido), sin desplazarse a los lados.
+        <div className="relative flex-none w-[38px] h-[38px] -my-2 ml-1">
           <AnimatePresence initial={false}>
             {reorderable ? (
               <motion.div
                 key="handle"
-                initial={{ opacity: 0, scale: 0.35, rotate: -80 }}
-                animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                exit={{ opacity: 0, scale: 0.35, rotate: 80 }}
-                transition={{ duration: 0.16, ease: 'easeOut' }}
+                initial={{ opacity: 0, rotate: -90 }}
+                animate={{ opacity: 1, rotate: 0 }}
+                exit={{ opacity: 0, rotate: 90 }}
+                transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
                 onPointerDown={!isCompleted && onDragPointerDown ? (e) => { e.stopPropagation(); onDragPointerDown?.(e, task.id); } : undefined}
-                className="p-2 text-[#c0c0c0] touch-none"
+                className="absolute inset-0 flex items-center justify-center text-[#c0c0c0] touch-none"
                 style={{ cursor: isDragged ? 'grabbing' : 'grab' }}
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -415,13 +416,13 @@ export const TareaItem = memo(forwardRef<HTMLLIElement, Props>(({ task, onToggle
             ) : !isCompleted ? (
               <motion.button
                 key="star"
-                initial={{ opacity: 0, scale: 0.35, rotate: 80 }}
+                initial={{ opacity: 0, rotate: 90 }}
                 animate={{ opacity: completingImportant ? 0 : 1, scale: completingImportant ? 0.6 : 1, rotate: 0 }}
-                exit={{ opacity: 0, scale: 0.35, rotate: -80 }}
-                transition={{ duration: 0.16, ease: 'easeOut' }}
+                exit={{ opacity: 0, rotate: -90 }}
+                transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
                 onClick={handleImportant}
                 style={{ pointerEvents: completingImportant ? 'none' : undefined }}
-                className="p-2 cursor-pointer rounded-full hover:bg-black/5 transition-colors"
+                className="absolute inset-0 flex items-center justify-center cursor-pointer rounded-full hover:bg-black/5 transition-colors"
               >
                 <svg width="22" height="22" viewBox="0 0 24 24" fill={task.isImportant ? '#ffcc00' : 'none'} stroke={task.isImportant ? '#ffcc00' : '#d1d1d6'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="transition-all duration-200">
                   <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
