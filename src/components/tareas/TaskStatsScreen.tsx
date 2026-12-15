@@ -1,0 +1,172 @@
+import { useMemo } from 'react';
+import { motion } from 'framer-motion';
+import type { Activity, Task, TimeSession } from '../../types';
+import { useBackHandler } from '../../hooks/useBackHandler';
+import { dayLabel, isoToDateKey, todayKey } from '../../hooks/useTimeTracker';
+import { formatDuration } from '../tracker/trackerUtils';
+import { TaskProgressChart } from './TaskProgressChart';
+import { TaskConsistencyGraph } from './TaskConsistencyGraph';
+import { HourlyFrequencyChart } from '../tracker/HourlyFrequencyChart';
+import { ActivityIcon } from '../ui/ActivityIcon';
+import { BackButton, DETAIL_HEADER_TOP } from '../ui/DetailScreen';
+import { screenTransition } from '../../utils/motion';
+
+interface Props {
+  task: Task;
+  sessions: TimeSession[];
+  activity?: Activity;
+  color: string;
+  onBack: () => void;
+}
+
+/** Días entre dos claves YYYY-MM-DD. */
+function daysBetween(a: string, b: string): number {
+  const [ay, am, ad] = a.split('-').map(Number);
+  const [by, bm, bd] = b.split('-').map(Number);
+  return Math.round((Date.UTC(by, bm - 1, bd) - Date.UTC(ay, am - 1, ad)) / 86400000);
+}
+
+/**
+ * Estadísticas de una tarea: métricas, gráfico de progreso, consistencia por
+ * meses, frecuencia horaria y los registros con su peso relativo.
+ */
+export function TaskStatsScreen({ task, sessions, activity, color, onBack }: Props) {
+  useBackHandler(true, onBack);
+
+  const stats = useMemo(() => {
+    const byDay = new Map<string, number>();
+    for (const s of sessions) {
+      const key = isoToDateKey(s.startTime);
+      byDay.set(key, (byDay.get(key) ?? 0) + s.duration);
+    }
+    const days = Array.from(byDay.keys()).sort();
+    const totalSeconds = sessions.reduce((sum, s) => sum + s.duration, 0);
+    const sessionCount = sessions.length;
+
+    // Racha actual: días seguidos con registro, terminando hoy o ayer.
+    let current = 0;
+    if (days.length > 0) {
+      const last = days[days.length - 1];
+      if (daysBetween(last, todayKey()) <= 1) {
+        current = 1;
+        for (let i = days.length - 1; i > 0; i--) {
+          if (daysBetween(days[i - 1], days[i]) === 1) current += 1;
+          else break;
+        }
+      }
+    }
+
+    // Mejor racha: la serie de días seguidos más larga.
+    let best = 0;
+    let run = 0;
+    let prev = '';
+    for (const day of days) {
+      run = prev && daysBetween(prev, day) === 1 ? run + 1 : 1;
+      best = Math.max(best, run);
+      prev = day;
+    }
+
+    return {
+      totalSeconds,
+      sessionCount,
+      avgSeconds: sessionCount > 0 ? Math.round(totalSeconds / sessionCount) : 0,
+      activeDays: days.length,
+      current,
+      best,
+    };
+  }, [sessions]);
+
+  const ordered = useMemo(
+    () => [...sessions].sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime()),
+    [sessions],
+  );
+  const maxSession = Math.max(...ordered.map((s) => s.duration), 1);
+
+  const metrics = [
+    { label: 'Tiempo total', value: formatDuration(stats.totalSeconds) },
+    { label: 'Sesiones', value: String(stats.sessionCount) },
+    { label: 'Promedio por sesión', value: formatDuration(stats.avgSeconds) },
+    { label: 'Días activos', value: String(stats.activeDays) },
+    { label: 'Racha actual', value: `${stats.current} ${stats.current === 1 ? 'día' : 'días'}` },
+    { label: 'Mejor racha', value: `${stats.best} ${stats.best === 1 ? 'día' : 'días'}` },
+  ];
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 10 }}
+      transition={screenTransition}
+      className="absolute inset-0 z-[1100] bg-[#f7f6f9] flex flex-col"
+    >
+      <div className="flex items-center gap-2 px-3 pb-3 bg-white border-b border-[#f0f0f5] shrink-0" style={{ paddingTop: DETAIL_HEADER_TOP }}>
+        <BackButton onClick={onBack} />
+        <span className="text-[17px] font-bold text-[#1c1c23] tracking-[-0.02em]">Estadísticas</span>
+      </div>
+
+      <div className="flex-1 overflow-y-auto no-scrollbar px-2 pb-10">
+        <div className="flex flex-col gap-4 mt-3">
+          {/* Tarea y actividad */}
+          <div className="px-2">
+            <p className="text-[17px] font-bold text-[#1c1c23] m-0 leading-snug">{task.title}</p>
+            {activity && (
+              <div className="flex items-center gap-2 mt-1.5">
+                <ActivityIcon icon={activity.icon} color={activity.color} size={16} className="shrink-0" />
+                <span className="text-[13px] text-[#777]">{activity.name}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Métricas */}
+          <div className="grid grid-cols-2 gap-2">
+            {metrics.map((m) => (
+              <div key={m.label} className="bg-white rounded-[16px] px-4 py-3 shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff]">
+                <p className="text-[10px] font-bold uppercase tracking-[0.07em] text-[#a0a0a0] m-0">{m.label}</p>
+                <p className="text-[18px] font-bold text-[#1c1c23] m-0 mt-1 tabular-nums tracking-[-0.02em]">{m.value}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* Progreso */}
+          <div className="bg-white p-3 rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff]">
+            <TaskProgressChart sessions={sessions} color={color} height={190} />
+          </div>
+
+          {/* Consistencia por meses */}
+          <TaskConsistencyGraph sessions={sessions} color={color} />
+
+          {/* Frecuencia horaria con todos los registros */}
+          <HourlyFrequencyChart sessions={sessions} color={color} singleView />
+
+          {/* Registros: día y tiempo, con su peso relativo */}
+          <div>
+            <div className="flex items-center gap-3 px-1 pb-2">
+              <div className="flex-1 h-px bg-[#eceaf3]" />
+              <span className="text-[12px] font-bold uppercase tracking-wider text-[#a0a0a0]">Registros</span>
+              <div className="flex-1 h-px bg-[#eceaf3]" />
+            </div>
+            <div className="bg-white rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff] overflow-hidden">
+              {ordered.map((s, i) => (
+                <div key={s.id} className={`flex items-center gap-3 px-4 py-3.5 ${i > 0 ? 'border-t border-[#f2f2f2]' : ''}`}>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[14px] font-medium text-[#333] m-0 capitalize truncate">{dayLabel(isoToDateKey(s.startTime))}</p>
+                    <div className="h-1 rounded-full bg-[#f0f0f0] overflow-hidden mt-1.5">
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${Math.max(2, (s.duration / maxSession) * 100)}%` }}
+                        transition={{ duration: 0.6, delay: 0.04 + i * 0.02, ease: [0.22, 1, 0.36, 1] }}
+                        className="h-full rounded-full"
+                        style={{ background: color }}
+                      />
+                    </div>
+                  </div>
+                  <span className="text-[13px] font-semibold text-[#555] tabular-nums shrink-0">{formatDuration(s.duration)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </motion.div>
+  );
+}

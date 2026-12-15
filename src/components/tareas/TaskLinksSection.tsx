@@ -40,12 +40,23 @@ export function TaskLinksSection({ links, editable, onChange }: Props) {
   const listRef = useRef<HTMLUListElement>(null);
   const drag = useRef<{ index: number } | null>(null);
   const localRef = useRef<TaskLinkValue[]>(links);
+  // Orden recién soltado: se mantiene hasta que el orden guardado coincide, así
+  // la tarjeta no vuelve a su sitio y salta otra vez al llegar el cambio.
+  const pending = useRef<TaskLinkValue[] | null>(null);
   const cap = useDeviceCapability();
   localRef.current = local;
 
-  // El orden guardado manda, salvo mientras se arrastra.
+  const sameSet = (a: TaskLinkValue[], b: TaskLinkValue[]) =>
+    a.length === b.length && a.every((l) => b.some((o) => linkUrl(o) === linkUrl(l)));
+
+  // El orden guardado manda, salvo mientras se arrastra o el soltado está en curso.
   useEffect(() => {
     if (dragging) return;
+    if (pending.current) {
+      if (!sameSet(pending.current, links)) pending.current = null;
+      else if (sameLinks(pending.current, links)) pending.current = null;
+      else return;
+    }
     setLocal((prev) => (sameLinks(prev, links) ? prev : links));
   }, [links, dragging]);
 
@@ -113,6 +124,7 @@ export function TaskLinksSection({ links, editable, onChange }: Props) {
       window.removeEventListener('pointercancel', finish);
       drag.current = null;
       setDragging(null);
+      pending.current = localRef.current;
       onChange(localRef.current);
     };
     window.addEventListener('pointermove', move, { passive: true });

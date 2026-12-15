@@ -30,6 +30,8 @@ interface Props {
   sortMode?: SortMode;
   reorderable?: boolean;
   dragId?: string | null;
+  /** Posición en la lista: al cambiar, la tarjeta se vuelve a medir y anima su nuevo sitio. */
+  index?: number;
   overlay?: boolean;
   /** Dentro de la lista virtualizada: sin animación de layout (el wrapper ya posiciona). */
   virtualized?: boolean;
@@ -80,6 +82,7 @@ function arePropsEqual(prev: Props, next: Props): boolean {
     prev.sortMode === next.sortMode &&
     prev.reorderable === next.reorderable &&
     prev.dragId === next.dragId &&
+    prev.index === next.index &&
     prev.virtualized === next.virtualized &&
     prev.compact === next.compact &&
     prev.hideListTag === next.hideListTag &&
@@ -91,7 +94,7 @@ function arePropsEqual(prev: Props, next: Props): boolean {
   );
 }
 
-export const TareaItem = memo(forwardRef<HTMLLIElement, Props>(({ task, onToggle, onUpdate, onExpand, sortMode, reorderable, dragId, overlay, virtualized, listTag, compact, hideListTag, hideDueDate, overdueDays, onDragPointerDown, onDragPointerEnd, activityColor, activityName, onStartActivity }: Props, ref) => {
+export const TareaItem = memo(forwardRef<HTMLLIElement, Props>(({ task, onToggle, onUpdate, onExpand, sortMode, reorderable, dragId, index, overlay, virtualized, listTag, compact, hideListTag, hideDueDate, overdueDays, onDragPointerDown, onDragPointerEnd, activityColor, activityName, onStartActivity }: Props, ref) => {
   const { settings } = useSettings();
   const { user } = useAuth();
   const cap = useDeviceCapability();
@@ -474,6 +477,7 @@ export const TareaItem = memo(forwardRef<HTMLLIElement, Props>(({ task, onToggle
       ref={setLiRef}
       layout={cap.enableLayout && !isDragged && !virtualized ? 'position' : false}
       data-task={task.id}
+      data-index={index}
       animate={{ opacity: 1, x: 0, y: 0, scale: isDragged ? 1.03 : 1 }}
       exit={{ opacity: 0, height: 0, marginBottom: 0, overflow: 'hidden' }}
       transition={{ duration: 0.3 * cap.durationScale, ease: 'easeInOut', layout: cap.spring }}
@@ -497,22 +501,6 @@ export const TareaItem = memo(forwardRef<HTMLLIElement, Props>(({ task, onToggle
               zIndex: -1,
               transformOrigin: 'right center',
               background: 'linear-gradient(to left, rgba(255,249,230,1) 0%, rgba(255,249,230,0.92) 34%, rgba(255,249,230,0) 68%)',
-            }}
-          />
-          {/* Borde amarillo hasta la mitad, muriendo en el color de la actividad. */}
-          <motion.span
-            aria-hidden
-            initial={false}
-            animate={{ opacity: importantGlow ? 1 : 0 }}
-            transition={{ duration: 0.3, ease: 'easeOut' }}
-            className="absolute inset-0 rounded-[12px] pointer-events-none"
-            style={{
-              zIndex: -1,
-              padding: 1.5,
-              background: 'linear-gradient(to left, #f5c518 0%, #f5c518 30%, rgba(245,197,24,0) 66%)',
-              WebkitMask: 'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)',
-              WebkitMaskComposite: 'xor',
-              maskComposite: 'exclude',
             }}
           />
         </>

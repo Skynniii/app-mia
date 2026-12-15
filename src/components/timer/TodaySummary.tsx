@@ -106,7 +106,7 @@ export function TodaySummary({ entries, activities, liveElapsed, isRunning, live
 
         {groups.length > 0 && (
           <div className="flex flex-col gap-3">
-            <AnimatePresence initial={false}>
+            <AnimatePresence>
                 {groups.map((g, gi) => {
                 const pct = total > 0 ? Math.min(100, (g.totalSeconds / total) * 100) : 0;
                 return (

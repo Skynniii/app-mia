@@ -7,6 +7,8 @@ import { formatDuration, hexToRgba } from '../tracker/trackerUtils';
 interface Props {
   sessions: TimeSession[];
   color?: string;
+  /** Alto del área de barras: la vista de estadísticas lo usa más grande. */
+  height?: number;
 }
 
 /** Días con registros por página: el eje X mantiene siempre este ancho fijo. */
@@ -27,7 +29,7 @@ function rangeLabel(first?: string, last?: string): string {
  * El rango visible y las flechas para cambiar de grupo van debajo de los días;
  * al cambiar de grupo las barras se vuelven a llenar.
  */
-export function TaskProgressChart({ sessions, color = '#7f70ff' }: Props) {
+export function TaskProgressChart({ sessions, color = '#7f70ff', height = 140 }: Props) {
   const [page, setPage] = useState(0);
 
   const dailyTotals = useMemo(() => {
@@ -55,9 +57,9 @@ export function TaskProgressChart({ sessions, color = '#7f70ff' }: Props) {
 
   return (
     <div className="bg-[#faf9fd] rounded-[12px] p-3">
-      <p className="m-0 mb-2 text-[12px] font-bold uppercase tracking-[0.08em] text-[#57525f]">Tiempo por día</p>
+      <p className="m-0 mb-2 text-[12px] font-bold uppercase tracking-[0.08em] text-[#57525f] text-center">Tiempo por día</p>
 
-      <div className="flex" style={{ height: 140 }}>
+      <div className="flex" style={{ height }}>
         {/* Eje Y */}
         <div className="flex flex-col justify-between pr-2 text-[9px] text-[#aaa] tabular-nums items-end" style={{ height: '100%' }}>
           {yLabels.map((label, i) => (

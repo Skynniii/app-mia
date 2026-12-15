@@ -127,7 +127,9 @@ export function useFirestoreCollection<T extends { id: string }>(
 
     payload.updatedAt = new Date().toISOString();
     try {
-      await updateDoc(doc(db, 'users', uid, subcollection, id), payload);
+      // `clean` quita los undefined anidados (por ejemplo `repeat.endDate`),
+      // que Firestore rechaza aunque el campo de primer nivel sí se filtre.
+      await updateDoc(doc(db, 'users', uid, subcollection, id), clean(payload));
     } catch (err) {
       // El documento se borró en otro dispositivo: no se resucita.
       if ((err as { code?: string })?.code !== 'not-found') console.error(err);
