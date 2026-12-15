@@ -2,6 +2,7 @@ import { useMemo, useRef, useEffect } from 'react';
 import type { TimeSession } from '../../types';
 import { isoToDateKey } from '../../hooks/useTimeTracker';
 import { hexToRgba } from '../tracker/trackerUtils';
+import { CardSectionTitle } from '../ui/CardSectionTitle';
 
 interface Props {
   sessions: TimeSession[];
@@ -86,50 +87,52 @@ export function TaskConsistencyGraph({ sessions, color, activeDays, bestStreak }
   if (data.length === 0) return null;
 
   return (
-    <div className="bg-white p-4 rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff]">
-      <p className="eyebrow m-0 mb-3 text-center">Consistencia</p>
+    <div className="bg-white rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff] overflow-hidden">
+      <CardSectionTitle>Consistencia</CardSectionTitle>
 
-      <div ref={scrollRef} className="overflow-x-auto no-scrollbar">
-        <div className="inline-flex flex-col gap-1">
-          {/* Etiquetas de meses */}
-          <div className="flex gap-[3px] mb-0.5 relative h-[14px] min-w-fit">
-            {monthLabels.map((ml, i) => (
-              <span
-                key={i}
-                className="text-[9px] text-[#aaa] absolute whitespace-nowrap"
-                style={{ left: ml.weekIdx * (cellSize + gap) }}
-              >
-                {ml.label}
-              </span>
-            ))}
-          </div>
-          {/* Grid de semanas */}
-          <div className="flex gap-[3px] min-w-fit">
-            {weeks.map((week, wIdx) => (
-              <div key={wIdx} className="flex flex-col gap-[3px]">
-                {week.map((day, dIdx) => (
-                  <div
-                    key={dIdx}
-                    className="rounded-[3px]"
-                    style={{
-                      width: cellSize,
-                      height: cellSize,
-                      background: getColor(day),
-                    }}
-                    title={`${day.date}: ${day.total > 0 ? Math.round(day.total / 60) + 'm' : 'sin actividad'}`}
-                  />
-                ))}
-              </div>
-            ))}
+      <div className="p-4">
+        <div ref={scrollRef} className="overflow-x-auto no-scrollbar">
+          <div className="inline-flex flex-col gap-1">
+            {/* Etiquetas de meses */}
+            <div className="flex gap-[3px] mb-0.5 relative h-[14px] min-w-fit">
+              {monthLabels.map((ml, i) => (
+                <span
+                  key={i}
+                  className="text-[9px] text-[#aaa] absolute whitespace-nowrap"
+                  style={{ left: ml.weekIdx * (cellSize + gap) }}
+                >
+                  {ml.label}
+                </span>
+              ))}
+            </div>
+            {/* Grid de semanas */}
+            <div className="flex gap-[3px] min-w-fit">
+              {weeks.map((week, wIdx) => (
+                <div key={wIdx} className="flex flex-col gap-[3px]">
+                  {week.map((day, dIdx) => (
+                    <div
+                      key={dIdx}
+                      className="rounded-[3px]"
+                      style={{
+                        width: cellSize,
+                        height: cellSize,
+                        background: getColor(day),
+                      }}
+                      title={`${day.date}: ${day.total > 0 ? Math.round(day.total / 60) + 'm' : 'sin actividad'}`}
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
 
-      {(activeDays != null || bestStreak != null) && (
-        <p className="text-[12px] text-[#8b8b98] m-0 mt-3 text-center">
-          {activeDays ?? 0} {activeDays === 1 ? 'día activo' : 'días activos'} · Mejor racha: {bestStreak ?? 0} {bestStreak === 1 ? 'día' : 'días'}
-        </p>
-      )}
+        {(activeDays != null || bestStreak != null) && (
+          <p className="text-[12px] text-[#8b8b98] m-0 mt-3 text-center">
+            {activeDays ?? 0} {activeDays === 1 ? 'día activo' : 'días activos'} · Mejor racha: {bestStreak ?? 0} {bestStreak === 1 ? 'día' : 'días'}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

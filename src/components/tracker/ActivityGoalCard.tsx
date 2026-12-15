@@ -3,6 +3,7 @@ import { AnimatePresence } from 'framer-motion';
 import type { Activity, ActivityGoal, TimeSession } from '../../types';
 import { formatDuration, goalPeriodStart, GOAL_PERIOD_LABELS } from './trackerUtils';
 import { ActivityGoalModal } from './ActivityGoalModal';
+import { CardSectionTitle } from '../ui/CardSectionTitle';
 
 interface Props {
   activity: Activity;
@@ -47,15 +48,17 @@ export function ActivityGoalCard({ activity, sessions, onSaveGoal }: Props) {
   return (
     <>
       {!goal && (
-        <div className="bg-white p-4 rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff]">
-          <p className="eyebrow m-0 mb-2">Meta</p>
-          <p className="text-[13px] text-[#999] m-0 mb-3">Define un tiempo objetivo y cada cuánto quieres repetirlo.</p>
-          <button
-            onClick={() => setEditing(true)}
-            className="w-full py-2.5 rounded-xl bg-[#f4f2fa] text-[#7f70ff] text-[14px] font-semibold border-none cursor-pointer active:scale-[0.98] transition-transform"
-          >
-            Establecer meta
-          </button>
+        <div className="bg-white rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff] overflow-hidden">
+          <CardSectionTitle>Meta</CardSectionTitle>
+          <div className="p-4">
+            <p className="text-[13px] text-[#999] m-0 mb-3">Define un tiempo objetivo y cada cuánto quieres repetirlo.</p>
+            <button
+              onClick={() => setEditing(true)}
+              className="w-full py-2.5 rounded-xl bg-[#f4f2fa] text-[#7f70ff] text-[14px] font-semibold border-none cursor-pointer active:scale-[0.98] transition-transform"
+            >
+              Establecer meta
+            </button>
+          </div>
         </div>
       )}
 
@@ -81,19 +84,22 @@ export function ActivityGoalCard({ activity, sessions, onSaveGoal }: Props) {
       )}
 
       {goal && !completed && (
-        <div className="bg-white p-4 rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff]">
-          <div className="flex items-center justify-between mb-3">
-            <p className="eyebrow m-0">Meta {periodLabel.toLowerCase()}</p>
-            <button
-              onClick={() => setEditing(true)}
-              className="w-7 h-7 flex items-center justify-center rounded-full text-[#a0a0a0] border-none bg-transparent cursor-pointer active:scale-90 transition-transform"
-              title="Editar meta"
-            >
-              <IconPencil />
-            </button>
-          </div>
+        <div className="bg-white rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff] overflow-hidden">
+          <CardSectionTitle
+            right={(
+              <button
+                onClick={() => setEditing(true)}
+                className="w-7 h-7 flex items-center justify-center rounded-full text-[#a0a0a0] border-none bg-transparent cursor-pointer active:scale-90 transition-transform"
+                title="Editar meta"
+              >
+                <IconPencil />
+              </button>
+            )}
+          >
+            Meta {periodLabel.toLowerCase()}
+          </CardSectionTitle>
 
-          <div className="flex items-center gap-4">
+          <div className="p-4 flex items-center gap-4">
             <div className="relative shrink-0" style={{ width: RING_SIZE, height: RING_SIZE }}>
               <svg width={RING_SIZE} height={RING_SIZE} className="-rotate-90">
                 <circle cx={RING_SIZE / 2} cy={RING_SIZE / 2} r={RING_RADIUS} fill="none" stroke="#f0eef6" strokeWidth={RING_STROKE} />

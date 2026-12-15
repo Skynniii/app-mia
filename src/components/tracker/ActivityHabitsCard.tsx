@@ -4,6 +4,7 @@ import type { Activity, Habit, HabitOccurrence, Task } from '../../types';
 import type { HabitInput } from '../../hooks/useHabits';
 import { habitState } from '../../utils/habits';
 import { ActivityIcon } from '../ui/ActivityIcon';
+import { CardSectionTitle } from '../ui/CardSectionTitle';
 import { NewHabitModal } from './NewHabitModal';
 import { HabitDetailModal } from './HabitDetailModal';
 
@@ -32,17 +33,21 @@ export function ActivityHabitsCard({
 
   return (
     <>
-      <div className="bg-white p-4 rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff]">
-        <div className="flex items-center justify-between mb-2">
-          <p className="eyebrow m-0">Hábitos</p>
-          <button
-            onClick={() => setShowNew(true)}
-            className="text-[13px] font-semibold text-[#7f70ff] bg-transparent border-none cursor-pointer"
-          >
-            + Añadir
-          </button>
-        </div>
+      <div className="bg-white rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff] overflow-hidden">
+        <CardSectionTitle
+          right={(
+            <button
+              onClick={() => setShowNew(true)}
+              className="text-[13px] font-semibold text-[#7f70ff] bg-transparent border-none cursor-pointer"
+            >
+              + Añadir
+            </button>
+          )}
+        >
+          Hábitos
+        </CardSectionTitle>
 
+        <div className="p-4">
         {habits.length === 0 ? (
           <p className="text-[13px] text-[#999] m-0 leading-relaxed">
             Programa un hábito para que su tarea aparezca cada día que elijas.
@@ -80,6 +85,7 @@ export function ActivityHabitsCard({
             })}
           </div>
         )}
+        </div>
       </div>
 
       <AnimatePresence>

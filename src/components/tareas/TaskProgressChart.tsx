@@ -1,14 +1,23 @@
 import { useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import type { TimeSession } from '../../types';
 import { isoToDateKey, dayLabel } from '../../hooks/useTimeTracker';
 import { formatDuration, hexToRgba } from '../tracker/trackerUtils';
+import { CardSectionTitle } from '../ui/CardSectionTitle';
 
 interface Props {
   sessions: TimeSession[];
   color?: string;
   /** Alto del área de barras: la vista de estadísticas lo usa más grande. */
   height?: number;
+  /**
+   * `inset` (detalle): tarjeta liláccon el rango debajo de los días.
+   * `card` (estadísticas): tarjeta blanca con el subtítulo y el rango arriba.
+   */
+  variant?: 'inset' | 'card';
+  /** Línea bajo el gráfico, dentro de la tarjeta (solo en `card`). */
+  footer?: ReactNode;
 }
 
 /** Días con registros por página: el eje X mantiene siempre este ancho fijo. */
@@ -26,10 +35,10 @@ function rangeLabel(first?: string, last?: string): string {
 /**
  * Gráfico de progreso de una tarea: el mismo de la pestaña Estadísticas del
  * Tracker, pero solo con los días que tienen registros (sin días vacíos).
- * El rango visible y las flechas para cambiar de grupo van debajo de los días;
+ * El rango visible y las flechas para cambiar de grupo van con el subtítulo;
  * al cambiar de grupo las barras se vuelven a llenar.
  */
-export function TaskProgressChart({ sessions, color = '#7f70ff', height = 140 }: Props) {
+export function TaskProgressChart({ sessions, color = '#7f70ff', height = 140, variant = 'inset', footer }: Props) {
   const [page, setPage] = useState(0);
 
   const dailyTotals = useMemo(() => {
@@ -53,12 +62,30 @@ export function TaskProgressChart({ sessions, color = '#7f70ff', height = 140 }:
     [niceMax],
   );
 
+  const range = rangeLabel(visible[0]?.dateKey, visible[visible.length - 1]?.dateKey);
+
+  const navButton = (dir: 'prev' | 'next') => {
+    const isPrev = dir === 'prev';
+    const disabled = isPrev ? safePage === 0 : safePage >= pages - 1;
+    return (
+      <button
+        type="button"
+        onClick={() => setPage(isPrev ? Math.max(0, safePage - 1) : Math.min(pages - 1, safePage + 1))}
+        disabled={disabled}
+        aria-label={isPrev ? 'Progreso anterior' : 'Progreso siguiente'}
+        className="w-6 h-6 flex-none flex items-center justify-center rounded-full bg-white border-none cursor-pointer text-[#777] disabled:opacity-30 disabled:cursor-not-allowed active:scale-90 transition-transform"
+      >
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d={isPrev ? 'M15 18l-6-6 6-6' : 'M9 18l6-6-6-6'} />
+        </svg>
+      </button>
+    );
+  };
+
   if (dailyTotals.length === 0) return null;
 
-  return (
-    <div className="bg-[#faf9fd] rounded-[12px] p-3">
-      <p className="m-0 mb-2 text-[12px] font-bold uppercase tracking-[0.08em] text-[#57525f] text-center">Tiempo por día</p>
-
+  const chart = (
+    <>
       <div className="flex" style={{ height }}>
         {/* Eje Y */}
         <div className="flex flex-col justify-between pr-2 text-[9px] text-[#aaa] tabular-nums items-end" style={{ height: '100%' }}>
@@ -110,40 +137,56 @@ export function TaskProgressChart({ sessions, color = '#7f70ff', height = 140 }:
           </div>
         ))}
       </div>
+    </>
+  );
+
+  if (variant === 'card') {
+    return (
+      <div className="bg-white rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff] overflow-hidden">
+        <CardSectionTitle
+          right={(
+            <div className="flex items-center gap-1">
+              {pages > 1 && navButton('prev')}
+              <motion.span
+                key={range}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.2 }}
+                className="text-[11px] font-semibold text-[#8b8b98] tabular-nums capitalize whitespace-nowrap"
+              >
+                {range}
+              </motion.span>
+              {pages > 1 && navButton('next')}
+            </div>
+          )}
+        >
+          Tiempo por día
+        </CardSectionTitle>
+        <div className="p-3">{chart}</div>
+        {footer && <div className="border-t border-[#f2f2f2] px-4 py-2.5 text-center">{footer}</div>}
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-[#faf9fd] rounded-[12px] p-3">
+      <p className="m-0 mb-2 text-[13px] font-bold uppercase tracking-[0.08em] text-[#57525f] text-center">Tiempo por día</p>
+
+      {chart}
 
       {/* Rango visible y cambio de grupo */}
       <div className="flex items-center justify-between gap-2 mt-2 pl-8">
-        {pages > 1 ? (
-          <button
-            type="button"
-            onClick={() => setPage(Math.max(0, safePage - 1))}
-            disabled={safePage === 0}
-            aria-label="Progreso anterior"
-            className="w-6 h-6 flex-none flex items-center justify-center rounded-full bg-white border-none cursor-pointer text-[#777] disabled:opacity-30 disabled:cursor-not-allowed active:scale-90 transition-transform"
-          >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
-          </button>
-        ) : <span className="w-6 flex-none" />}
+        {pages > 1 ? navButton('prev') : <span className="w-6 flex-none" />}
         <motion.span
-          key={rangeLabel(visible[0]?.dateKey, visible[visible.length - 1]?.dateKey)}
+          key={range}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.2 }}
           className="flex-1 text-center text-[11px] font-semibold text-[#8b8b98] tabular-nums capitalize"
         >
-          {rangeLabel(visible[0]?.dateKey, visible[visible.length - 1]?.dateKey)}
+          {range}
         </motion.span>
-        {pages > 1 ? (
-          <button
-            type="button"
-            onClick={() => setPage(Math.min(pages - 1, safePage + 1))}
-            disabled={safePage >= pages - 1}
-            aria-label="Progreso siguiente"
-            className="w-6 h-6 flex-none flex items-center justify-center rounded-full bg-white border-none cursor-pointer text-[#777] disabled:opacity-30 disabled:cursor-not-allowed active:scale-90 transition-transform"
-          >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18l6-6-6-6" /></svg>
-          </button>
-        ) : <span className="w-6 flex-none" />}
+        {pages > 1 ? navButton('next') : <span className="w-6 flex-none" />}
       </div>
     </div>
   );

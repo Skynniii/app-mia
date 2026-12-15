@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { formatDuration, filterSessionsByDateRange, hexToRgba, getBiweeklyRange, getBiweeklyLabel } from './trackerUtils';
 import { isoToDateKey, dayLabel } from '../../hooks/useTimeTracker';
+import { CardSectionTitle } from '../ui/CardSectionTitle';
 import type { Activity, TimeSession } from '../../types';
 
 interface Props {
@@ -108,6 +109,7 @@ export function ActivityTrendStats({ sessions, activity }: Props) {
 
       {/* Stats en lista */}
       <div className="bg-white rounded-[16px] shadow-[6px_6px_12px_#e6e6e6,-6px_-6px_12px_#ffffff] overflow-hidden">
+        <CardSectionTitle>Métricas</CardSectionTitle>
         {stats.map((s, i) => (
           <div key={i} className={`flex items-center justify-between px-4 py-3.5 ${i > 0 ? 'border-t border-[#f2f2f2]' : ''}`}>
             <div>
@@ -120,8 +122,9 @@ export function ActivityTrendStats({ sessions, activity }: Props) {
       </div>
 
       {/* Gráfico Progreso */}
-      <div className="bg-white p-4 rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff]">
-        <p className="eyebrow m-0 mb-3">Progreso</p>
+      <div className="bg-white rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff] overflow-hidden">
+        <CardSectionTitle>Progreso</CardSectionTitle>
+        <div className="p-4">
         <div className="flex" style={{ height: '150px' }}>
           {/* Eje Y */}
           <div className="flex flex-col justify-between pr-2 text-[9px] text-[#aaa] tabular-nums items-end" style={{ height: '100%' }}>
@@ -165,6 +168,7 @@ export function ActivityTrendStats({ sessions, activity }: Props) {
               <span className="text-[8px] text-[#aaa]">{dt.label}</span>
             </div>
           ))}
+        </div>
         </div>
       </div>
     </div>

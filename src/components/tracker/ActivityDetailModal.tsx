@@ -24,6 +24,7 @@ import type { Activity, Habit, HabitOccurrence, TimeSession, Task, TaskList, Vie
 import { setPendingTimerTask } from '../../shared/pendingTimerTask';
 import { BackButton, DETAIL_HEADER_TOP } from '../ui/DetailScreen';
 import { ActivityIcon } from '../ui/ActivityIcon';
+import { CardSectionTitle } from '../ui/CardSectionTitle';
 
 interface Props {
   activity: Activity;
@@ -214,10 +215,9 @@ export function ActivityDetailModal({
             {tab === 'principal' && (
               <>
                 {/* Métricas */}
-                <div className="flex flex-col gap-2">
-                  <p className="text-[12px] font-bold uppercase tracking-[0.08em] text-[#57525f] m-0 px-1">Métricas</p>
-                  <div className="bg-white rounded-[16px] shadow-[6px_6px_12px_#e6e6e6,-6px_-6px_12px_#ffffff] overflow-hidden">
-                    {[
+                <div className="bg-white rounded-[16px] shadow-[6px_6px_12px_#e6e6e6,-6px_-6px_12px_#ffffff] overflow-hidden">
+                  <CardSectionTitle>Métricas</CardSectionTitle>
+                  {[
                       { label: 'Tiempo total', value: formatDuration(totalSecondsAll) },
                       { label: 'Sesiones totales', value: `${actSessions.length}` },
                       { label: 'Promedio/sesión', value: formatDuration(avgSecondsAll) },
@@ -229,8 +229,7 @@ export function ActivityDetailModal({
                         <p className="text-[15px] font-semibold text-[#333] m-0">{s.label}</p>
                         <span className="text-[13px] font-normal text-[#999] tabular-nums shrink-0">{s.value}</span>
                       </div>
-                    ))}
-                  </div>
+                  ))}
                 </div>
 
                 {/* Consistencia */}
@@ -351,12 +350,12 @@ export function ActivityDetailModal({
 
                 {/* Tiempo por tarea */}
                 {timeByTasks.length > 0 && (
-                  <div>
-                    <div className="flex items-center justify-between px-1 pb-2">
-                      <span className="text-[15px] font-bold text-[#333]">Tiempo total</span>
-                      <span className="text-[15px] font-bold text-[#333] tabular-nums">{formatDuration(timeByTasksTotal)}</span>
-                    </div>
-                    <div className="bg-white rounded-[16px] shadow-[6px_6px_12px_#e6e6e6,-6px_-6px_12px_#ffffff] overflow-hidden">
+                  <div className="bg-white rounded-[16px] shadow-[6px_6px_12px_#e6e6e6,-6px_-6px_12px_#ffffff] overflow-hidden">
+                    <CardSectionTitle
+                      right={<span className="text-[15px] font-bold text-[#333] tabular-nums">{formatDuration(timeByTasksTotal)}</span>}
+                    >
+                      Tiempo total
+                    </CardSectionTitle>
                       {timeByTasks.map((t, i) => {
                         const maxTaskTime = Math.max(...timeByTasks.map((x) => x.totalSeconds), 1);
                         const pct = (t.totalSeconds / maxTaskTime) * 100;
@@ -376,7 +375,6 @@ export function ActivityDetailModal({
                           </div>
                         );
                       })}
-                    </div>
                   </div>
                 )}
 

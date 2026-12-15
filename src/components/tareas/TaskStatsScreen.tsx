@@ -2,12 +2,13 @@ import { useMemo } from 'react';
 import { motion } from 'framer-motion';
 import type { Activity, Task, TimeSession } from '../../types';
 import { useBackHandler } from '../../hooks/useBackHandler';
-import { dayLabel, isoToDateKey, todayKey } from '../../hooks/useTimeTracker';
+import { dayLabel, isoToDateKey } from '../../hooks/useTimeTracker';
 import { formatDuration } from '../tracker/trackerUtils';
 import { TaskProgressChart } from './TaskProgressChart';
 import { TaskConsistencyGraph } from './TaskConsistencyGraph';
 import { HourlyFrequencyChart } from '../tracker/HourlyFrequencyChart';
 import { ActivityIcon } from '../ui/ActivityIcon';
+import { CardSectionTitle } from '../ui/CardSectionTitle';
 import { BackButton, DETAIL_HEADER_TOP } from '../ui/DetailScreen';
 import { screenTransition } from '../../utils/motion';
 
@@ -34,11 +35,6 @@ function bestDayLabel(key: string): string {
   return `${day} de ${MONTHS[month - 1]} del ${year}`;
 }
 
-/** Línea gris ancha que separa los bloques de la pantalla. */
-function BigDivider() {
-  return <div aria-hidden className="h-[6px] rounded-full bg-[#e7e3f0]" />;
-}
-
 /**
  * Estadísticas de una tarea: su nombre y actividad, métricas, tiempo por día,
  * consistencia por meses con registros, frecuencia horaria y los registros.
@@ -55,19 +51,6 @@ export function TaskStatsScreen({ task, sessions, activity, color, onBack }: Pro
     const days = Array.from(byDay.keys()).sort();
     const totalSeconds = sessions.reduce((sum, s) => sum + s.duration, 0);
     const sessionCount = sessions.length;
-
-    // Racha actual: días seguidos con registro, terminando hoy o ayer.
-    let current = 0;
-    if (days.length > 0) {
-      const last = days[days.length - 1];
-      if (daysBetween(last, todayKey()) <= 1) {
-        current = 1;
-        for (let i = days.length - 1; i > 0; i--) {
-          if (daysBetween(days[i - 1], days[i]) === 1) current += 1;
-          else break;
-        }
-      }
-    }
 
     // Mejor racha: la serie de días seguidos más larga.
     let best = 0;
@@ -94,7 +77,6 @@ export function TaskStatsScreen({ task, sessions, activity, color, onBack }: Pro
       sessionCount,
       avgSeconds: sessionCount > 0 ? Math.round(totalSeconds / sessionCount) : 0,
       activeDays: days.length,
-      current,
       best,
       bestDayKey,
       bestDaySeconds,
@@ -112,7 +94,6 @@ export function TaskStatsScreen({ task, sessions, activity, color, onBack }: Pro
     { label: 'Sesiones totales', value: String(stats.sessionCount) },
     { label: 'Promedio/sesión', value: formatDuration(stats.avgSeconds) },
     { label: 'Días activos', value: String(stats.activeDays) },
-    { label: 'Racha actual', value: `${stats.current} ${stats.current === 1 ? 'día' : 'días'}` },
     { label: 'Mejor racha', value: `${stats.best} ${stats.best === 1 ? 'día' : 'días'}` },
   ];
 
@@ -124,7 +105,7 @@ export function TaskStatsScreen({ task, sessions, activity, color, onBack }: Pro
       transition={screenTransition}
       className="absolute inset-0 z-[1100] bg-[#f7f6f9] flex flex-col"
     >
-      <div className="flex items-center gap-2 px-3 pb-3 bg-white shrink-0" style={{ paddingTop: DETAIL_HEADER_TOP }}>
+      <div className="flex items-center gap-2 px-3 pb-3 bg-white border-b border-[#f2f2f2] shrink-0" style={{ paddingTop: DETAIL_HEADER_TOP }}>
         <BackButton onClick={onBack} />
         <span className="text-[17px] font-bold text-[#1c1c23] tracking-[-0.02em]">Estadísticas</span>
       </div>
@@ -142,52 +123,43 @@ export function TaskStatsScreen({ task, sessions, activity, color, onBack }: Pro
         </div>
 
         <div className="flex flex-col gap-4 px-2 mt-3">
-          <BigDivider />
-
           {/* Métricas */}
-          <div className="flex flex-col gap-2">
-            <p className="text-[12px] font-bold uppercase tracking-[0.08em] text-[#57525f] m-0 px-1">Métricas</p>
-            <div className="bg-white rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff] overflow-hidden">
-              {metrics.map((m, i) => (
-                <div key={m.label} className={`flex items-center justify-between px-4 py-3.5 ${i > 0 ? 'border-t border-[#f2f2f2]' : ''}`}>
-                  <p className="text-[15px] font-semibold text-[#333] m-0">{m.label}</p>
-                  <span className="text-[15px] text-[#8b8b98] tabular-nums shrink-0">{m.value}</span>
-                </div>
-              ))}
-            </div>
+          <div className="bg-white rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff] overflow-hidden">
+            <CardSectionTitle>Métricas</CardSectionTitle>
+            {metrics.map((m, i) => (
+              <div key={m.label} className={`flex items-center justify-between px-4 py-3.5 ${i > 0 ? 'border-t border-[#f2f2f2]' : ''}`}>
+                <p className="text-[15px] font-semibold text-[#333] m-0">{m.label}</p>
+                <span className="text-[15px] text-[#8b8b98] tabular-nums shrink-0">{m.value}</span>
+              </div>
+            ))}
           </div>
-
-          <BigDivider />
 
           {/* Tiempo por día */}
-          <div className="bg-white p-3 rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff]">
-            <TaskProgressChart sessions={sessions} color={color} height={190} />
-            {stats.bestDayKey && (
-              <p className="text-[12px] text-[#8b8b98] m-0 mt-2 text-center">
+          <TaskProgressChart
+            sessions={sessions}
+            color={color}
+            height={190}
+            variant="card"
+            footer={stats.bestDayKey ? (
+              <p className="text-[12px] text-[#8b8b98] m-0">
                 Mejor día: <span className="font-semibold text-[#555]">{bestDayLabel(stats.bestDayKey)}</span> · {formatDuration(stats.bestDaySeconds)}
               </p>
-            )}
-          </div>
-
-          <BigDivider />
+            ) : undefined}
+          />
 
           {/* Consistencia: solo los meses con registros */}
           <TaskConsistencyGraph sessions={sessions} color={color} activeDays={stats.activeDays} bestStreak={stats.best} />
 
-          <BigDivider />
-
           {/* Frecuencia horaria con todos los registros */}
-          <HourlyFrequencyChart sessions={sessions} color={color} singleView centeredTitle />
-
-          <BigDivider />
+          <HourlyFrequencyChart sessions={sessions} color={color} singleView />
 
           {/* Registros: día y tiempo, con su peso relativo */}
-          <div>
-            <div className="flex items-center justify-between px-1 pb-2">
-              <span className="text-[15px] font-bold text-[#333]">Tiempo total</span>
-              <span className="text-[15px] font-bold text-[#333] tabular-nums">{formatDuration(stats.totalSeconds)}</span>
-            </div>
-            <div className="bg-white rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff] overflow-hidden">
+          <div className="bg-white rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff] overflow-hidden">
+            <CardSectionTitle
+              right={<span className="text-[15px] font-bold text-[#333] tabular-nums">{formatDuration(stats.totalSeconds)}</span>}
+            >
+              Tiempo total
+            </CardSectionTitle>
               {ordered.map((s, i) => (
                 <div key={s.id} className={`flex items-center gap-3 px-4 py-3.5 ${i > 0 ? 'border-t border-[#f2f2f2]' : ''}`}>
                   <div className="flex-1 min-w-0">
@@ -205,7 +177,6 @@ export function TaskStatsScreen({ task, sessions, activity, color, onBack }: Pro
                   <span className="text-[13px] font-semibold text-[#555] tabular-nums shrink-0">{formatDuration(s.duration)}</span>
                 </div>
               ))}
-            </div>
           </div>
         </div>
       </div>
