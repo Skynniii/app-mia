@@ -107,7 +107,7 @@ export function TodaySummary({ entries, activities, liveElapsed, isRunning, live
         {groups.length > 0 && (
           <div className="flex flex-col gap-3">
             <AnimatePresence initial={false}>
-                {groups.map((g) => {
+                {groups.map((g, gi) => {
                 const pct = total > 0 ? Math.min(100, (g.totalSeconds / total) * 100) : 0;
                 return (
                   <motion.div key={g.activityId} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.35 * cap.durationScale, ease: 'easeInOut' }} className="overflow-hidden">
@@ -125,11 +125,18 @@ export function TodaySummary({ entries, activities, liveElapsed, isRunning, live
                         <span className="text-[13px] font-semibold text-[#777] tabular-nums">{formatElapsed(g.totalSeconds)}</span>
                       </div>
                       <div className="h-1.5 rounded-full bg-[#f0f0f0] overflow-hidden">
-                        <div className="h-full rounded-full transition-[width] duration-700 ease-out relative overflow-hidden" style={{ width: `${pct}%`, background: g.color }}>
+                        {/* La línea se rellena al abrir la sección (como las barras del Tracker). */}
+                        <motion.div
+                          className="h-full rounded-full relative overflow-hidden"
+                          initial={{ width: 0 }}
+                          animate={{ width: `${pct}%` }}
+                          transition={{ duration: 0.7, delay: 0.04 + gi * 0.05, ease: [0.22, 1, 0.36, 1] }}
+                          style={{ background: g.color }}
+                        >
                           {g.hasLive && (
                             <div className="absolute inset-0 anim-shimmer" style={{ background: `linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent)` }} />
                           )}
-                        </div>
+                        </motion.div>
                       </div>
                     </div>
                     <AnimatePresence initial={false}>

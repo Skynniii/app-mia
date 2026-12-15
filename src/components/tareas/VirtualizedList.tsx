@@ -62,6 +62,10 @@ export function VirtualizedList<T>({
   if (items.length === 0) return null;
 
   return (
+    // `vi.start` incluye `scrollMargin` (el desfase del contenedor dentro del
+    // scroll) pero el contenedor ya está en ese punto: se descuenta en cada
+    // fila. Sin eso la lista entera baja y las últimas filas se montan encima
+    // de lo que va debajo (el botón de completadas).
     <div ref={containerRef} style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
       {virtualizer.getVirtualItems().map((vi) => (
         <div
@@ -73,7 +77,7 @@ export function VirtualizedList<T>({
             top: 0,
             left: 0,
             width: '100%',
-            transform: `translateY(${vi.start}px)`,
+            transform: `translateY(${vi.start - scrollMargin}px)`,
           }}
         >
           {renderItem(items[vi.index], vi.index)}

@@ -175,8 +175,8 @@ export function NuevaTareaModal({ isOpen, defaultListId, availableLists, allList
     setNotesOpen(false);
   };
 
-  // Abrir los links enfoca la URL en el mismo frame: el teclado sigue abierto y
-  // no hay que tocar el cuadro para escribir.
+  // Abrir los links enfoca el nombre en el mismo frame: el teclado sigue abierto
+  // y no hay que tocar el cuadro para escribir.
   useLayoutEffect(() => {
     if (linksOpen) linkRef.current?.focus({ preventScroll: true });
   }, [linksOpen]);
@@ -376,20 +376,20 @@ export function NuevaTareaModal({ isOpen, defaultListId, availableLists, allList
                   <div className="flex flex-col gap-2">
                     <input
                       ref={linkRef}
-                      type="url"
-                      value={linkInput}
-                      onChange={(e) => setLinkInput(e.target.value)}
+                      type="text"
+                      value={linkLabelInput}
+                      onChange={(e) => setLinkLabelInput(e.target.value)}
                       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddLink(); } }}
-                      placeholder="Pegar URL..."
+                      placeholder="Nombre del link (Opcional)"
                       className="w-full bg-[#fafafc] border border-[#e4e4ed] rounded-xl px-3 py-2.5 text-[14px] text-[#333] outline-none focus:border-[#7f70ff] transition-colors"
                     />
                     <div className="flex items-center gap-2">
                       <input
-                        type="text"
-                        value={linkLabelInput}
-                        onChange={(e) => setLinkLabelInput(e.target.value)}
+                        type="url"
+                        value={linkInput}
+                        onChange={(e) => setLinkInput(e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddLink(); } }}
-                        placeholder="Texto del link (opcional)"
+                        placeholder="Pegar URL..."
                         className="flex-1 min-w-0 bg-[#fafafc] border border-[#e4e4ed] rounded-xl px-3 py-2.5 text-[14px] text-[#333] outline-none focus:border-[#7f70ff] transition-colors"
                       />
                       <button

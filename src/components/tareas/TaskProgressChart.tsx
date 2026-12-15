@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import type { TimeSession } from '../../types';
 import { isoToDateKey, dayLabel } from '../../hooks/useTimeTracker';
 import { formatDuration, hexToRgba } from '../tracker/trackerUtils';
@@ -11,10 +12,20 @@ interface Props {
 /** Días con registros por página: el eje X mantiene siempre este ancho fijo. */
 const DAYS_PER_PAGE = 15;
 
+/** Rango de fechas que muestran las barras ("1 – 15 dic" o "28 nov – 12 dic"). */
+function rangeLabel(first?: string, last?: string): string {
+  if (!first) return '';
+  const fmt = (key: string) => new Date(key + 'T00:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
+  if (!last || last === first) return fmt(first);
+  const sameMonth = first.slice(0, 7) === last.slice(0, 7);
+  return sameMonth ? `${Number(first.slice(8, 10))} – ${fmt(last)}` : `${fmt(first)} – ${fmt(last)}`;
+}
+
 /**
  * Gráfico de progreso de una tarea: el mismo de la pestaña Estadísticas del
  * Tracker, pero solo con los días que tienen registros (sin días vacíos).
- * Si hay más de 15 días con registros, las flechas pasan a los siguientes.
+ * El rango visible y las flechas para cambiar de grupo van debajo de los días;
+ * al cambiar de grupo las barras se vuelven a llenar.
  */
 export function TaskProgressChart({ sessions, color = '#7f70ff' }: Props) {
   const [page, setPage] = useState(0);
@@ -44,29 +55,7 @@ export function TaskProgressChart({ sessions, color = '#7f70ff' }: Props) {
 
   return (
     <div className="bg-[#faf9fd] rounded-[12px] p-3">
-      {pages > 1 && (
-        <div className="flex items-center justify-end gap-1.5 mb-1.5 -mt-0.5">
-          <span className="text-[10px] font-semibold text-[#a0a0a0] tabular-nums">{safePage + 1}/{pages}</span>
-          <button
-            type="button"
-            onClick={() => setPage(Math.max(0, safePage - 1))}
-            disabled={safePage === 0}
-            aria-label="Progreso anterior"
-            className="w-6 h-6 flex items-center justify-center rounded-full bg-white border-none cursor-pointer text-[#777] disabled:opacity-30 disabled:cursor-not-allowed active:scale-90 transition-transform"
-          >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
-          </button>
-          <button
-            type="button"
-            onClick={() => setPage(Math.min(pages - 1, safePage + 1))}
-            disabled={safePage >= pages - 1}
-            aria-label="Progreso siguiente"
-            className="w-6 h-6 flex items-center justify-center rounded-full bg-white border-none cursor-pointer text-[#777] disabled:opacity-30 disabled:cursor-not-allowed active:scale-90 transition-transform"
-          >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18l6-6-6-6" /></svg>
-          </button>
-        </div>
-      )}
+      <p className="m-0 mb-2 text-[12px] font-bold uppercase tracking-[0.08em] text-[#57525f]">Tiempo por día</p>
 
       <div className="flex" style={{ height: 140 }}>
         {/* Eje Y */}
@@ -95,12 +84,13 @@ export function TaskProgressChart({ sessions, color = '#7f70ff' }: Props) {
                   title={d ? `${dayLabel(d.dateKey)} · ${formatDuration(d.total)}` : undefined}
                 >
                   {d && (
-                    <div
-                      className="w-full rounded-t-[3px] transition-all"
-                      style={{
-                        height: `${Math.max(4, heightPct)}%`,
-                        background: hexToRgba(color, 0.3 + (d.total / maxTotal) * 0.7),
-                      }}
+                    <motion.div
+                      key={`${safePage}-${d.dateKey}`}
+                      initial={{ height: 0 }}
+                      animate={{ height: `${Math.max(4, heightPct)}%` }}
+                      transition={{ duration: 0.5, delay: 0.03 + i * 0.012, ease: [0.22, 1, 0.36, 1] }}
+                      className="w-full rounded-t-[3px]"
+                      style={{ background: hexToRgba(color, 0.3 + (d.total / maxTotal) * 0.7) }}
                     />
                   )}
                 </div>
@@ -109,6 +99,7 @@ export function TaskProgressChart({ sessions, color = '#7f70ff' }: Props) {
           </div>
         </div>
       </div>
+
       {/* Eje X */}
       <div className="flex pl-8 mt-1.5">
         {Array.from({ length: DAYS_PER_PAGE }, (_, i) => (
@@ -116,6 +107,41 @@ export function TaskProgressChart({ sessions, color = '#7f70ff' }: Props) {
             <span className="text-[8px] text-[#aaa]">{visible[i] ? Number(visible[i].dateKey.slice(8, 10)) : ''}</span>
           </div>
         ))}
+      </div>
+
+      {/* Rango visible y cambio de grupo */}
+      <div className="flex items-center justify-between gap-2 mt-2 pl-8">
+        {pages > 1 ? (
+          <button
+            type="button"
+            onClick={() => setPage(Math.max(0, safePage - 1))}
+            disabled={safePage === 0}
+            aria-label="Progreso anterior"
+            className="w-6 h-6 flex-none flex items-center justify-center rounded-full bg-white border-none cursor-pointer text-[#777] disabled:opacity-30 disabled:cursor-not-allowed active:scale-90 transition-transform"
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+          </button>
+        ) : <span className="w-6 flex-none" />}
+        <motion.span
+          key={rangeLabel(visible[0]?.dateKey, visible[visible.length - 1]?.dateKey)}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.2 }}
+          className="flex-1 text-center text-[11px] font-semibold text-[#8b8b98] tabular-nums capitalize"
+        >
+          {rangeLabel(visible[0]?.dateKey, visible[visible.length - 1]?.dateKey)}
+        </motion.span>
+        {pages > 1 ? (
+          <button
+            type="button"
+            onClick={() => setPage(Math.min(pages - 1, safePage + 1))}
+            disabled={safePage >= pages - 1}
+            aria-label="Progreso siguiente"
+            className="w-6 h-6 flex-none flex items-center justify-center rounded-full bg-white border-none cursor-pointer text-[#777] disabled:opacity-30 disabled:cursor-not-allowed active:scale-90 transition-transform"
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18l6-6-6-6" /></svg>
+          </button>
+        ) : <span className="w-6 flex-none" />}
       </div>
     </div>
   );

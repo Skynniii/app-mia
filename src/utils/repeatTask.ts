@@ -65,6 +65,28 @@ export function nextRepeatDate(base: string | undefined, repeat: RepeatConfig): 
 }
 
 /**
+ * Fechas futuras de una serie (sin contar la del propio documento), hasta
+ * `horizon` (YYYY-MM-DD) y con un máximo de `max` ocurrencias. El calendario
+ * las usa para pintar todos los días en que la tarea se va a repetir.
+ */
+export function futureRepeatDates(task: Task, horizon: string, max = 200): string[] {
+  const repeat = task.repeat;
+  const base = task.scheduledDate || repeat?.startDate;
+  if (!repeat?.enabled || !base) return [];
+  const out: string[] = [];
+  let next = nextRepeatDate(base, repeat);
+  let index = (task.repeatCount ?? 0) + 1;
+  while (next && next <= horizon && out.length < max) {
+    if (repeat.endType === 'on' && repeat.endDate && next > repeat.endDate) break;
+    if (repeat.endType === 'after' && repeat.occurrences && index >= repeat.occurrences) break;
+    out.push(next);
+    next = nextRepeatDate(next, repeat);
+    index += 1;
+  }
+  return out;
+}
+
+/**
  * Próxima ocurrencia de una tarea repetida, lista para guardarse como
  * documento: fecha programada ya en el futuro y visible el día anterior.
  * Devuelve null si la serie terminó o la tarea no se repite.

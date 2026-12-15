@@ -1,5 +1,5 @@
 import { useState, memo, useRef, useCallback, useEffect, forwardRef } from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import type { Task, SortMode } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
@@ -53,6 +53,7 @@ const IconSub = () => (<svg width="16" height="16" viewBox="0 0 24 24" fill="non
 const IconFlag = () => (<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><line x1="4" y1="22" x2="4" y2="15" /></svg>);
 const IconCal = () => (<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>);
 const IconLink = () => (<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="2" y1="12" x2="22" y2="12" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></svg>);
+const IconRepeat = () => (<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="17 1 21 5 17 9" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><polyline points="7 23 3 19 7 15" /><path d="M21 13v2a4 4 0 0 1-4 4H3" /></svg>);
 
 function arePropsEqual(prev: Props, next: Props): boolean {
   const a = prev.task, b = next.task;
@@ -69,6 +70,7 @@ function arePropsEqual(prev: Props, next: Props): boolean {
     a.linkedTaskId === b.linkedTaskId &&
     a.isActivityOnly === b.isActivityOnly &&
     a.activityId === b.activityId &&
+    (a.repeat?.enabled ?? false) === (b.repeat?.enabled ?? false) &&
     (a.subtasks?.length ?? 0) === (b.subtasks?.length ?? 0) &&
     (a.links?.length ?? 0) === (b.links?.length ?? 0) &&
     prev.activityColor === next.activityColor &&
@@ -135,6 +137,10 @@ export const TareaItem = memo(forwardRef<HTMLLIElement, Props>(({ task, onToggle
   const playColor = isCompleted ? '#b0b0b0' : (activityColor ?? '#7f70ff');
   // Tareas-actividad: conservan la línea de color en el borde izquierdo de la tarjeta.
   const barColor = task.isActivityOnly && activityColor && !isCompleted ? activityColor : undefined;
+  // Importante en una tarea-actividad: el amarillo entra desde la derecha (donde
+  // está la estrella) y muere a la mitad, mezclándose con el color de la actividad.
+  const activityTint = task.isActivityOnly && activityColor && !isCompleted ? activityColor : undefined;
+  const importantGlow = task.isImportant && !isCompleted;
 
   // Información adicional para mostrar en la tarjeta
   const hasNotes = !!task.notes?.replace(/<[^>]*>/g, '').trim();
@@ -151,6 +157,7 @@ export const TareaItem = memo(forwardRef<HTMLLIElement, Props>(({ task, onToggle
   const showNotes = !isActivityOnly && !isLinked && hasNotes && !inPrincipal;
   const showSub = !isActivityOnly && !isLinked && hasSub && !inPrincipal;
   const showLinks = !isActivityOnly && !isLinked && (task.links?.length ?? 0) > 0 && !inPrincipal;
+  const showRepeat = !!task.repeat?.enabled && !inPrincipal;
   const showOverdue = overdueDays != null && overdueDays > 0;
   // Orden personalizado: una tarea fechada en días pasados se marca "Atrasado".
   const lateKey = typeof task.scheduledDate === 'string' && task.scheduledDate
@@ -159,7 +166,7 @@ export const TareaItem = memo(forwardRef<HTMLLIElement, Props>(({ task, onToggle
   const isLateCustom = sortMode === 'custom' && !isCompleted && !!lateKey
     && new Date(lateKey + 'T00:00:00') < new Date(new Date().setHours(0, 0, 0, 0));
   const showTimeSpent = (task.totalTimeSpent || 0) > 0;
-  const hasInfo = showNotes || showSub || showDeadline || showDue || showListTag || showOverdue || isLateCustom || showTimeSpent || showLinks;
+  const hasInfo = showNotes || showSub || showDeadline || showDue || showListTag || showOverdue || isLateCustom || showTimeSpent || showLinks || showRepeat;
 
   const dueLabel = () => {
     if (typeof task.scheduledDate !== 'string' || !task.scheduledDate) return '';
@@ -168,7 +175,6 @@ export const TareaItem = memo(forwardRef<HTMLLIElement, Props>(({ task, onToggle
     if (typeof task.scheduledTime === 'string' && task.scheduledTime) {
       s += ` · ${formatHHMM(task.scheduledTime, settings.timeFormat)}`;
     }
-    if (task.repeat?.enabled) s += ' 🔁';
     return s;
   };
 
@@ -382,30 +388,46 @@ export const TareaItem = memo(forwardRef<HTMLLIElement, Props>(({ task, onToggle
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg>
           </span>
         </button>
-      ) : reorderable ? (
-        <div
-          onPointerDown={!isCompleted && onDragPointerDown ? (e) => { e.stopPropagation(); onDragPointerDown?.(e, task.id); } : undefined}
-          className="flex-none -my-2 p-2 ml-2 text-[#c0c0c0] touch-none"
-          style={{ cursor: isDragged ? 'grabbing' : 'grab' }}
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-            <line x1="4" y1="9" x2="20" y2="9" />
-            <line x1="4" y1="15" x2="20" y2="15" />
-          </svg>
+      ) : (
+        // Estrella y barras comparten sitio: al entrar en modo reordenar la
+        // estrella gira y se encoge mientras salen las barras (y al revés).
+        <div className="flex-none w-[38px] h-[38px] -my-2 ml-1 flex items-center justify-center">
+          <AnimatePresence initial={false}>
+            {reorderable ? (
+              <motion.div
+                key="handle"
+                initial={{ opacity: 0, scale: 0.35, rotate: -80 }}
+                animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                exit={{ opacity: 0, scale: 0.35, rotate: 80 }}
+                transition={{ duration: 0.16, ease: 'easeOut' }}
+                onPointerDown={!isCompleted && onDragPointerDown ? (e) => { e.stopPropagation(); onDragPointerDown?.(e, task.id); } : undefined}
+                className="p-2 text-[#c0c0c0] touch-none"
+                style={{ cursor: isDragged ? 'grabbing' : 'grab' }}
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                  <line x1="4" y1="9" x2="20" y2="9" />
+                  <line x1="4" y1="15" x2="20" y2="15" />
+                </svg>
+              </motion.div>
+            ) : !isCompleted ? (
+              <motion.button
+                key="star"
+                initial={{ opacity: 0, scale: 0.35, rotate: 80 }}
+                animate={{ opacity: completingImportant ? 0 : 1, scale: completingImportant ? 0.6 : 1, rotate: 0 }}
+                exit={{ opacity: 0, scale: 0.35, rotate: -80 }}
+                transition={{ duration: 0.16, ease: 'easeOut' }}
+                onClick={handleImportant}
+                style={{ pointerEvents: completingImportant ? 'none' : undefined }}
+                className="p-2 cursor-pointer rounded-full hover:bg-black/5 transition-colors"
+              >
+                <svg width="22" height="22" viewBox="0 0 24 24" fill={task.isImportant ? '#ffcc00' : 'none'} stroke={task.isImportant ? '#ffcc00' : '#d1d1d6'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="transition-all duration-200">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                </svg>
+              </motion.button>
+            ) : null}
+          </AnimatePresence>
         </div>
-      ) : !isCompleted ? (
-        <motion.button
-          onClick={handleImportant}
-          animate={{ opacity: completingImportant ? 0 : 1, scale: completingImportant ? 0.6 : 1 }}
-          transition={{ duration: 0.45, ease: 'easeInOut' }}
-          style={{ pointerEvents: completingImportant ? 'none' : undefined }}
-          className="flex-none -my-2 p-2 ml-2 cursor-pointer rounded-full hover:bg-black/5 transition-colors"
-        >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill={task.isImportant ? '#ffcc00' : 'none'} stroke={task.isImportant ? '#ffcc00' : '#d1d1d6'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="transition-all duration-200">
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-          </svg>
-        </motion.button>
-      ) : null}
+      )}
       </div>
 
       {hasInfo && (
@@ -436,6 +458,7 @@ export const TareaItem = memo(forwardRef<HTMLLIElement, Props>(({ task, onToggle
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
             </span>
           )}
+          {showRepeat && <span className="flex items-center" title="Tarea que se repite"><IconRepeat /></span>}
           {showLinks && <span className="flex items-center"><IconLink /></span>}
           {showNotes && <span className="flex items-center"><IconNotes /></span>}
           {showSub && <span className="flex items-center"><IconSub /></span>}
@@ -444,7 +467,7 @@ export const TareaItem = memo(forwardRef<HTMLLIElement, Props>(({ task, onToggle
     </>
   );
 
-  const baseClass = `relative flex flex-col py-2.5 px-2 w-full select-none group min-h-[44px] rounded-[12px] task-item-perf ${overlay ? '' : 'my-0.5'} transition-colors ${task.isImportant && !isCompleted ? 'bg-[#fff9e6]' : ''}`;
+  const baseClass = `relative flex flex-col py-2.5 px-2 w-full select-none group min-h-[44px] rounded-[12px] task-item-perf ${overlay ? '' : 'my-0.5'} transition-colors ${importantGlow && !activityTint ? 'bg-[#fff9e6]' : ''}`;
 
   return (
     <motion.li
@@ -459,8 +482,41 @@ export const TareaItem = memo(forwardRef<HTMLLIElement, Props>(({ task, onToggle
       onPointerLeave={!reorderable && onDragPointerEnd ? () => onDragPointerEnd?.() : undefined}
       onClick={() => onExpand(task.id)}
       className={`${baseClass} ${isDragged ? 'cursor-grabbing bg-white shadow-[0_8px_24px_rgba(0,0,0,0.18)] z-50' : reorderable ? 'cursor-default' : 'cursor-pointer'}`}
-      style={{ zIndex: isDragged ? 50 : 'auto', touchAction: reorderable ? 'pan-y' : (onDragPointerDown ? 'pan-x pan-y' : 'auto'), borderLeft: barColor ? `3px solid ${barColor}` : undefined, backgroundColor: task.isActivityOnly && activityColor && !isCompleted ? `${activityColor}12` : undefined }}
+      style={{ zIndex: isDragged ? 50 : 'auto', isolation: 'isolate', touchAction: reorderable ? 'pan-y' : (onDragPointerDown ? 'pan-x pan-y' : 'auto'), borderLeft: barColor ? `3px solid ${barColor}` : undefined, backgroundColor: activityTint ? `${activityTint}12` : undefined }}
     >
+      {activityTint && (
+        <>
+          {/* Relleno amarillo desde la derecha (transform/opacity: sin repaints). */}
+          <motion.span
+            aria-hidden
+            initial={false}
+            animate={{ opacity: importantGlow ? 1 : 0, scaleX: importantGlow ? 1 : 0.4 }}
+            transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-0 rounded-[12px] pointer-events-none"
+            style={{
+              zIndex: -1,
+              transformOrigin: 'right center',
+              background: 'linear-gradient(to left, rgba(255,249,230,1) 0%, rgba(255,249,230,0.92) 34%, rgba(255,249,230,0) 68%)',
+            }}
+          />
+          {/* Borde amarillo hasta la mitad, muriendo en el color de la actividad. */}
+          <motion.span
+            aria-hidden
+            initial={false}
+            animate={{ opacity: importantGlow ? 1 : 0 }}
+            transition={{ duration: 0.3, ease: 'easeOut' }}
+            className="absolute inset-0 rounded-[12px] pointer-events-none"
+            style={{
+              zIndex: -1,
+              padding: 1.5,
+              background: 'linear-gradient(to left, #f5c518 0%, #f5c518 30%, rgba(245,197,24,0) 66%)',
+              WebkitMask: 'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)',
+              WebkitMaskComposite: 'xor',
+              maskComposite: 'exclude',
+            }}
+          />
+        </>
+      )}
       {inner}
     </motion.li>
   );

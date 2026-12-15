@@ -22,8 +22,15 @@ interface ActivityGroup {
   sessions: TimeSession[];
 }
 
+/** Días visibles al abrir y días que añade cada "Mostrar más". */
+const INITIAL_DAYS = 7;
+const MORE_DAYS = 15;
+
 export const EntryList = memo(function EntryList({ entries, activities, onSelectEntry }: Props) {
   const [expandedDays, setExpandedDays] = useState<Set<string>>(new Set());
+  // Se reinicia al volver a entrar en la sección: el historial abre siempre con
+  // los últimos 7 días y cada "Mostrar más" añade 15 más.
+  const [visibleDays, setVisibleDays] = useState(INITIAL_DAYS);
   const { settings } = useSettings();
 
   // Hora según el formato elegido en ajustes (12h / 24h)
@@ -84,7 +91,7 @@ export const EntryList = memo(function EntryList({ entries, activities, onSelect
 
   return (
     <div className="flex flex-col gap-5">
-      {groups.map((g) => {
+      {groups.slice(0, visibleDays).map((g, gi) => {
         const isExpanded = expandedDays.has(g.date);
         const actGroups = activityGroupsForDay(g.entries);
         return (
@@ -111,7 +118,14 @@ export const EntryList = memo(function EntryList({ entries, activities, onSelect
                         <span className="text-[12px] font-semibold text-[#999] tabular-nums">{formatElapsed(ag.total)}</span>
                       </div>
                       <div className="h-1.5 rounded-full bg-[#f0f0f0] overflow-hidden">
-                        <div className="h-full rounded-full transition-[width] duration-500 ease-out" style={{ width: `${pct}%`, background: ag.color }} />
+                        {/* Relleno animado al abrir la sección (como en el Tracker). */}
+                        <motion.div
+                          className="h-full rounded-full"
+                          initial={{ width: 0 }}
+                          animate={{ width: `${pct}%` }}
+                          transition={{ duration: 0.7, delay: 0.06 + gi * 0.04, ease: [0.22, 1, 0.36, 1] }}
+                          style={{ background: ag.color }}
+                        />
                       </div>
                     </div>
                     <AnimatePresence initial={false}>
@@ -147,6 +161,16 @@ export const EntryList = memo(function EntryList({ entries, activities, onSelect
           </div>
         );
       })}
+
+      {groups.length > visibleDays && (
+        <button
+          onClick={() => setVisibleDays((v) => v + MORE_DAYS)}
+          className="self-center flex items-center gap-1.5 text-[13px] font-semibold text-[#7f70ff] bg-transparent border-none cursor-pointer py-1"
+        >
+          Mostrar más
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+        </button>
+      )}
     </div>
   );
 });

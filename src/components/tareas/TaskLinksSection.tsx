@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import type { TaskLinkValue } from '../../types';
 import { LinkPreview, normalizeUrl } from './LinkPreview';
 import { linkLabel, linkUrl } from '../../utils/taskLinks';
+import { useDeviceCapability } from '../../context/DeviceCapabilityContext';
 
 interface Props {
   links: TaskLinkValue[];
@@ -24,9 +25,10 @@ const IconLink = () => (
 );
 
 /**
- * Links de la tarea en la vista detallada: cada link puede llevar un texto
- * propio (que se ve encima del preview) y, en modo reordenar, se arrastran
- * desde sus barras con el mismo gesto que las tareas.
+ * Links de la tarea en la vista detallada: cada tarjeta muestra el nombre del
+ * link en negrita y debajo el link en gris. En modo reordenar las tarjetas se
+ * estrechan para dejar salir sus barras y se arrastran con el mismo gesto que
+ * las tareas.
  */
 export function TaskLinksSection({ links, editable, onChange }: Props) {
   const [expanded, setExpanded] = useState(false);
@@ -38,6 +40,7 @@ export function TaskLinksSection({ links, editable, onChange }: Props) {
   const listRef = useRef<HTMLUListElement>(null);
   const drag = useRef<{ index: number } | null>(null);
   const localRef = useRef<TaskLinkValue[]>(links);
+  const cap = useDeviceCapability();
   localRef.current = local;
 
   // El orden guardado manda, salvo mientras se arrastra.
@@ -118,6 +121,7 @@ export function TaskLinksSection({ links, editable, onChange }: Props) {
   };
 
   const hasLinks = links.length > 0;
+  const canReorder = editable && links.length > 1;
 
   return (
     <div className="border-b border-[#f0f0f5]">
@@ -134,7 +138,7 @@ export function TaskLinksSection({ links, editable, onChange }: Props) {
             {hasLinks ? 'Links' : 'Añadir links'}
           </span>
         </button>
-        {editable && links.length > 1 && (
+        {canReorder && (
           <button
             type="button"
             onClick={() => setReorder((v) => !v)}
@@ -159,37 +163,38 @@ export function TaskLinksSection({ links, editable, onChange }: Props) {
       </div>
 
       {hasLinks && (
-        <ul ref={listRef} className="list-none p-0 m-0 pb-1 flex flex-col gap-2">
+        <ul ref={listRef} className="list-none p-0 m-0 pb-1 flex flex-col gap-1">
           {local.map((link, i) => {
             const text = linkLabel(link);
             const isDragging = dragging === linkUrl(link);
             return (
-              <li
+              <motion.li
                 key={linkUrl(link)}
                 data-link-row
-                className={`flex items-center gap-1.5 ${isDragging ? 'opacity-60' : ''}`}
+                layout={reorder && cap.enableLayout && !isDragging ? 'position' : false}
+                transition={{ layout: cap.spring, scale: { duration: 0.18, ease: 'easeOut' } }}
+                animate={{ scale: isDragging ? 1.03 : 1 }}
+                className={`relative flex items-center rounded-xl ${isDragging ? 'z-10 shadow-[0_10px_24px_rgba(0,0,0,0.16)]' : ''}`}
+                style={{ zIndex: isDragging ? 10 : undefined }}
               >
                 <div className="flex-1 min-w-0">
-                  {text && (
-                    <a
-                      href={linkUrl(link)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="block text-[14px] font-semibold text-[#333] truncate no-underline mb-1"
-                    >
-                      {text}
-                    </a>
-                  )}
                   <LinkPreview
                     url={linkUrl(link)}
+                    label={text}
                     onDelete={editable && !reorder ? () => removeLink(i) : undefined}
                     readOnly={!editable || reorder}
                   />
                 </div>
-                {reorder && editable && (
+                {/* Las barras salen estrechando la tarjeta, con la misma curva que el resto. */}
+                <motion.div
+                  initial={false}
+                  animate={{ width: reorder && editable ? 28 : 0, opacity: reorder && editable ? 1 : 0 }}
+                  transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex-none overflow-hidden flex items-center justify-end"
+                >
                   <div
                     onPointerDown={(e) => startDrag(e, i)}
-                    className="flex-none -my-2 p-2 ml-0.5 text-[#c0c0c0] touch-none"
+                    className="flex-none p-1 -my-2 text-[#c0c0c0] touch-none"
                     style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
                   >
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -197,8 +202,8 @@ export function TaskLinksSection({ links, editable, onChange }: Props) {
                       <line x1="4" y1="15" x2="20" y2="15" />
                     </svg>
                   </div>
-                )}
-              </li>
+                </motion.div>
+              </motion.li>
             );
           })}
         </ul>
@@ -207,20 +212,20 @@ export function TaskLinksSection({ links, editable, onChange }: Props) {
       {expanded && editable && (
         <div className="pb-3 flex flex-col gap-2">
           <input
-            type="url"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
+            type="text"
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addLink(); } }}
-            placeholder="Pegar URL..."
+            placeholder="Nombre del link (Opcional)"
             className="w-full bg-[#f8f8fa] border border-[#e8e8ed] rounded-xl px-3 py-2 text-[14px] text-[#333] outline-none focus:border-[#7f70ff] transition-colors"
           />
           <div className="flex items-center gap-2">
             <input
-              type="text"
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
+              type="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addLink(); } }}
-              placeholder="Texto del link (opcional)"
+              placeholder="Pegar URL..."
               className="flex-1 min-w-0 bg-[#f8f8fa] border border-[#e8e8ed] rounded-xl px-3 py-2 text-[14px] text-[#333] outline-none focus:border-[#7f70ff] transition-colors"
             />
             <button onClick={addLink} disabled={!url.trim()} className="w-9 h-9 flex items-center justify-center rounded-full bg-[#f0edff] text-[#7f70ff] hover:bg-[#7f70ff] hover:text-white transition-colors disabled:opacity-40 border-none cursor-pointer shrink-0">

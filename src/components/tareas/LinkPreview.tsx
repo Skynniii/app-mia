@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 
 interface LinkPreviewProps {
   url: string;
+  /** Texto propio del link: va en la línea en negrita, dentro de la tarjeta. */
+  label?: string;
   onDelete?: () => void;
   readOnly?: boolean;
 }
@@ -26,12 +28,17 @@ function getFaviconUrl(url: string): string {
   return `https://www.google.com/s2/favicons?domain=${domain}&sz=64`;
 }
 
+/** El link tal cual, sin el protocolo: es la línea gris de la tarjeta. */
+function getLinkText(url: string): string {
+  return url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+}
+
 /**
- * Tarjeta de preview de un link: muestra el favicon, el dominio y la URL
- * completa. Obtiene el título de la página vía un proxy CORS público para
- * mostrar un preview más rico; si falla, muestra solo el dominio.
+ * Tarjeta de preview de un link: favicon, el nombre del link (o el título de la
+ * página) en negrita y debajo el link en gris. Obtiene el título de la página
+ * vía un proxy CORS público; si falla, muestra el dominio.
  */
-export function LinkPreview({ url, onDelete, readOnly }: LinkPreviewProps) {
+export function LinkPreview({ url, label, onDelete, readOnly }: LinkPreviewProps) {
   const normalized = normalizeUrl(url);
   const domain = getDomain(normalized);
   const [title, setTitle] = useState<string | null>(null);
@@ -40,6 +47,8 @@ export function LinkPreview({ url, onDelete, readOnly }: LinkPreviewProps) {
   useEffect(() => {
     let cancelled = false;
     setTitle(null);
+    // Con nombre propio no hace falta el título de la página.
+    if (label) return;
     // Intenta obtener el título de la página vía un proxy CORS
     fetch(`https://corsproxy.io/?url=${encodeURIComponent(normalized)}`)
       .then((r) => r.text())
@@ -52,14 +61,14 @@ export function LinkPreview({ url, onDelete, readOnly }: LinkPreviewProps) {
       })
       .catch(() => { /* si falla, se muestra solo el dominio */ });
     return () => { cancelled = true; };
-  }, [normalized]);
+  }, [normalized, label]);
 
   return (
     <a
       href={normalized}
       target="_blank"
       rel="noopener noreferrer"
-      className="flex items-center gap-3 py-2.5 px-3 rounded-xl bg-[#f8f8fa] hover:bg-[#f4f4f7] transition-colors group no-underline"
+      className="flex items-center gap-3 py-2.5 px-3 rounded-xl bg-[#f8f8fa] hover:bg-[#f4f4f7] transition-colors group no-underline w-full"
     >
       <div className="w-8 h-8 rounded-lg bg-white border border-[#e8e8ed] flex items-center justify-center overflow-hidden shrink-0">
         {faviconError ? (
@@ -73,9 +82,9 @@ export function LinkPreview({ url, onDelete, readOnly }: LinkPreviewProps) {
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-[14px] font-medium text-[#333] truncate m-0">
-          {title ?? domain}
+          {label || title || domain}
         </p>
-        <p className="text-[12px] text-[#999] truncate m-0 mt-0.5">{domain}</p>
+        <p className="text-[12px] text-[#999] truncate m-0 mt-0.5">{getLinkText(normalized)}</p>
       </div>
       {!readOnly && onDelete && (
         <button
