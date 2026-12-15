@@ -184,13 +184,19 @@ export function TaskStatsScreen({
           <HourlyFrequencyChart sessions={sessions} color={color} singleView />
 
           {/* Separador de Registros: las dos líneas horizontales con el título */}
-          <div className="flex items-center justify-between gap-3 px-1 py-2 border-y border-[#eceaf3]">
+          <div className="flex items-center gap-3 px-1">
+            <div className="flex-1 h-px bg-[#eceaf3]" />
             <span className="eyebrow">Registros</span>
-            <span className="text-[15px] font-bold text-[#333] tabular-nums">{formatDuration(stats.totalSeconds)}</span>
+            <div className="flex-1 h-px bg-[#eceaf3]" />
           </div>
 
           {/* Registros: día y tiempo, con su peso relativo */}
           <div className="bg-white rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff] overflow-hidden">
+            <CardSectionTitle
+              right={<span className="text-[15px] font-bold text-[#333] tabular-nums">{formatDuration(stats.totalSeconds)}</span>}
+            >
+              Tiempo total
+            </CardSectionTitle>
               {dayGroups.map((day, i) => {
                 const single = day.list.length === 1;
                 return (
