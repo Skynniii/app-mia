@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { Activity, Task, TaskList, TimeSession } from '../../types';
 import { useBackHandler } from '../../hooks/useBackHandler';
-import { dayLabel, formatClock, isoToDateKey } from '../../hooks/useTimeTracker';
+import { dayLabel, isoToDateKey } from '../../hooks/useTimeTracker';
 import { formatDuration } from '../tracker/trackerUtils';
 import { TaskProgressChart } from './TaskProgressChart';
 import { TaskConsistencyGraph } from './TaskConsistencyGraph';
@@ -54,7 +54,6 @@ export function TaskStatsScreen({
 }: Props) {
   useBackHandler(true, onBack);
   const [openSessionId, setOpenSessionId] = useState<string | null>(null);
-  const [openDayKey, setOpenDayKey] = useState<string | null>(null);
   const openSession = openSessionId ? sessions.find((s) => s.id === openSessionId) ?? null : null;
 
   const stats = useMemo(() => {
@@ -184,22 +183,23 @@ export function TaskStatsScreen({
           {/* Frecuencia horaria con todos los registros */}
           <HourlyFrequencyChart sessions={sessions} color={color} singleView />
 
+          {/* Separador de Registros: las dos líneas horizontales con el título */}
+          <div className="flex items-center justify-between gap-3 px-1 py-2 border-y border-[#eceaf3]">
+            <span className="eyebrow">Registros</span>
+            <span className="text-[15px] font-bold text-[#333] tabular-nums">{formatDuration(stats.totalSeconds)}</span>
+          </div>
+
           {/* Registros: día y tiempo, con su peso relativo */}
           <div className="bg-white rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff] overflow-hidden">
-            <CardSectionTitle
-              right={<span className="text-[15px] font-bold text-[#333] tabular-nums">{formatDuration(stats.totalSeconds)}</span>}
-            >
-              Registros
-            </CardSectionTitle>
               {dayGroups.map((day, i) => {
                 const single = day.list.length === 1;
-                const expanded = openDayKey === day.key;
                 return (
                   <div key={day.key} className={i > 0 ? 'border-t border-[#f2f2f2]' : ''}>
                     <button
                       type="button"
-                      onClick={() => (single ? setOpenSessionId(day.list[0].id) : setOpenDayKey(expanded ? null : day.key))}
-                      className="w-full text-left flex items-center gap-3 px-4 py-3.5 bg-transparent border-none cursor-pointer active:bg-[#fafafa] transition-colors"
+                      disabled={!single}
+                      onClick={() => setOpenSessionId(day.list[0].id)}
+                      className={`w-full text-left flex items-center gap-3 px-4 py-3.5 bg-transparent border-none transition-colors ${single ? 'cursor-pointer active:bg-[#fafafa]' : 'cursor-default'}`}
                     >
                       <div className="flex-1 min-w-0">
                         <p className="text-[14px] font-medium text-[#333] m-0 capitalize truncate">{dayLabel(day.key)}</p>
@@ -214,31 +214,7 @@ export function TaskStatsScreen({
                         </div>
                       </div>
                       <span className="text-[13px] font-semibold text-[#555] tabular-nums shrink-0">{formatDuration(day.total)}</span>
-                      {!single && (
-                        <svg
-                          width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#bbb" strokeWidth="2.5"
-                          strokeLinecap="round" strokeLinejoin="round"
-                          className={`shrink-0 transition-transform ${expanded ? 'rotate-90' : ''}`}
-                        >
-                          <path d="M9 18l6-6-6-6" />
-                        </svg>
-                      )}
                     </button>
-                    {!single && expanded && (
-                      <div className="pb-1">
-                        {day.list.map((s) => (
-                          <button
-                            key={s.id}
-                            type="button"
-                            onClick={() => setOpenSessionId(s.id)}
-                            className="w-full flex items-center justify-between gap-3 pl-8 pr-4 py-2 bg-transparent border-none cursor-pointer active:bg-[#fafafa] transition-colors"
-                          >
-                            <span className="text-[13px] text-[#777] tabular-nums">{formatClock(s.startTime)} – {formatClock(s.endTime)}</span>
-                            <span className="text-[13px] font-semibold text-[#555] tabular-nums shrink-0">{formatDuration(s.duration)}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
                   </div>
                 );
               })}
