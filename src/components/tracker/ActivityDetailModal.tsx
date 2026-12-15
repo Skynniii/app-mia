@@ -226,7 +226,7 @@ export function ActivityDetailModal({
                       { label: 'Mejor racha', value: `${allTimeStats.bestStreak} ${allTimeStats.bestStreak === 1 ? 'día' : 'días'}` },
                     ].map((s, i) => (
                       <div key={i} className={`flex items-center justify-between px-4 py-3.5 ${i > 0 ? 'border-t border-[#f2f2f2]' : ''}`}>
-                        <p className="text-[15px] font-semibold text-[#333] m-0">{s.label}</p>
+                        <p className="text-[15px] text-[#333] m-0">{s.label}</p>
                         <span className="text-[13px] font-normal text-[#999] tabular-nums shrink-0">{s.value}</span>
                       </div>
                   ))}
@@ -453,6 +453,13 @@ export function ActivityDetailModal({
             activity={activity}
             color={activity.color}
             onBack={() => setStatsTaskId(null)}
+            tasks={tasks}
+            taskLists={lists}
+            onUpdateSession={(id, updates) => { void sessionsColl.update(id, updates); }}
+            onDeleteSession={(id) => { void sessionsColl.remove(id); }}
+            onLinkSessionTask={(entry, task) => { if (uid) void incrementTaskTime(uid, task.id, entry.duration); }}
+            onUnlinkSessionTask={(entry) => { if (uid && entry.taskId) void incrementTaskTime(uid, entry.taskId, -entry.duration); }}
+            onSyncSessionTask={(taskId, updates) => { void tasksColl.update(taskId, updates); }}
           />
         )}
       </AnimatePresence>

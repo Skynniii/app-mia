@@ -1,12 +1,13 @@
-import { useMemo } from 'react';
-import { motion } from 'framer-motion';
-import type { Activity, Task, TimeSession } from '../../types';
+import { useMemo, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import type { Activity, Task, TaskList, TimeSession } from '../../types';
 import { useBackHandler } from '../../hooks/useBackHandler';
 import { dayLabel, isoToDateKey } from '../../hooks/useTimeTracker';
 import { formatDuration } from '../tracker/trackerUtils';
 import { TaskProgressChart } from './TaskProgressChart';
 import { TaskConsistencyGraph } from './TaskConsistencyGraph';
 import { HourlyFrequencyChart } from '../tracker/HourlyFrequencyChart';
+import { SessionDetailModal } from '../timer/SessionDetailModal';
 import { ActivityIcon } from '../ui/ActivityIcon';
 import { CardSectionTitle } from '../ui/CardSectionTitle';
 import { BackButton, DETAIL_HEADER_TOP } from '../ui/DetailScreen';
@@ -18,6 +19,13 @@ interface Props {
   activity?: Activity;
   color: string;
   onBack: () => void;
+  tasks: Task[];
+  taskLists: TaskList[];
+  onUpdateSession: (id: string, updates: Partial<TimeSession>) => void;
+  onDeleteSession: (id: string) => void;
+  onLinkSessionTask: (entry: TimeSession, task: Task) => void;
+  onUnlinkSessionTask: (entry: TimeSession) => void;
+  onSyncSessionTask: (taskId: string, updates: Partial<Task>) => void;
 }
 
 /** Días entre dos claves YYYY-MM-DD. */
@@ -39,8 +47,14 @@ function bestDayLabel(key: string): string {
  * Estadísticas de una tarea: su nombre y actividad, métricas, tiempo por día,
  * consistencia por meses con registros, frecuencia horaria y los registros.
  */
-export function TaskStatsScreen({ task, sessions, activity, color, onBack }: Props) {
+export function TaskStatsScreen({
+  task, sessions, activity, color, onBack,
+  tasks, taskLists, onUpdateSession, onDeleteSession,
+  onLinkSessionTask, onUnlinkSessionTask, onSyncSessionTask,
+}: Props) {
   useBackHandler(true, onBack);
+  const [openSessionId, setOpenSessionId] = useState<string | null>(null);
+  const openSession = openSessionId ? sessions.find((s) => s.id === openSessionId) ?? null : null;
 
   const stats = useMemo(() => {
     const byDay = new Map<string, number>();
@@ -105,7 +119,7 @@ export function TaskStatsScreen({ task, sessions, activity, color, onBack }: Pro
       transition={screenTransition}
       className="absolute inset-0 z-[1100] bg-[#f7f6f9] flex flex-col"
     >
-      <div className="flex items-center gap-2 px-3 pb-3 bg-white border-b border-[#f2f2f2] shrink-0" style={{ paddingTop: DETAIL_HEADER_TOP }}>
+      <div className="flex items-center gap-2 px-3 pb-3 bg-white shrink-0" style={{ paddingTop: DETAIL_HEADER_TOP }}>
         <BackButton onClick={onBack} />
         <span className="text-[17px] font-bold text-[#1c1c23] tracking-[-0.02em]">Estadísticas</span>
       </div>
@@ -128,7 +142,7 @@ export function TaskStatsScreen({ task, sessions, activity, color, onBack }: Pro
             <CardSectionTitle>Métricas</CardSectionTitle>
             {metrics.map((m, i) => (
               <div key={m.label} className={`flex items-center justify-between px-4 py-3.5 ${i > 0 ? 'border-t border-[#f2f2f2]' : ''}`}>
-                <p className="text-[15px] font-semibold text-[#333] m-0">{m.label}</p>
+                <p className="text-[15px] text-[#333] m-0">{m.label}</p>
                 <span className="text-[15px] text-[#8b8b98] tabular-nums shrink-0">{m.value}</span>
               </div>
             ))}
@@ -158,10 +172,15 @@ export function TaskStatsScreen({ task, sessions, activity, color, onBack }: Pro
             <CardSectionTitle
               right={<span className="text-[15px] font-bold text-[#333] tabular-nums">{formatDuration(stats.totalSeconds)}</span>}
             >
-              Tiempo total
+              Registros
             </CardSectionTitle>
               {ordered.map((s, i) => (
-                <div key={s.id} className={`flex items-center gap-3 px-4 py-3.5 ${i > 0 ? 'border-t border-[#f2f2f2]' : ''}`}>
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setOpenSessionId(s.id)}
+                  className={`w-full text-left flex items-center gap-3 px-4 py-3.5 bg-transparent border-none cursor-pointer active:bg-[#fafafa] transition-colors ${i > 0 ? 'border-t border-[#f2f2f2]' : ''}`}
+                >
                   <div className="flex-1 min-w-0">
                     <p className="text-[14px] font-medium text-[#333] m-0 capitalize truncate">{dayLabel(isoToDateKey(s.startTime))}</p>
                     <div className="h-1 rounded-full bg-[#f0f0f0] overflow-hidden mt-1.5">
@@ -175,11 +194,29 @@ export function TaskStatsScreen({ task, sessions, activity, color, onBack }: Pro
                     </div>
                   </div>
                   <span className="text-[13px] font-semibold text-[#555] tabular-nums shrink-0">{formatDuration(s.duration)}</span>
-                </div>
+                </button>
               ))}
           </div>
         </div>
       </div>
+
+      {/* Detalle del registro de tiempo */}
+      <AnimatePresence>
+        {openSession && (
+          <SessionDetailModal
+            key={openSession.id}
+            entry={openSession}
+            onUpdate={onUpdateSession}
+            onDelete={onDeleteSession}
+            onClose={() => setOpenSessionId(null)}
+            tasks={tasks}
+            taskLists={taskLists}
+            onLinkTask={onLinkSessionTask}
+            onUnlinkTask={onUnlinkSessionTask}
+            onSyncToTask={onSyncSessionTask}
+          />
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 }

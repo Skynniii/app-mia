@@ -6,7 +6,7 @@ import { useKeyboardVisible } from '../../hooks/useKeyboardVisible';
 import { useSettings } from '../../context/SettingsContext';
 import { playCompleteSound } from '../../utils/sound';
 import { useAuth } from '../../context/AuthContext';
-import { useFirestoreCollection } from '../../hooks/useFirestoreCollection';
+import { useFirestoreCollection, incrementTaskTime } from '../../hooks/useFirestoreCollection';
 import { useActivities } from '../../hooks/useActivities';
 import { formatElapsed } from '../../hooks/useTimeTracker';
 import { setPendingTimerTask } from '../../shared/pendingTimerTask';
@@ -699,6 +699,13 @@ export function TaskDetailView({ task, lists, allTasks, onBack, onToggle, onUpda
             activity={taskActivity}
             color={taskActivity?.color ?? '#7f70ff'}
             onBack={() => setShowStats(false)}
+            tasks={allTasks ?? []}
+            taskLists={lists}
+            onUpdateSession={(id, updates) => { void sessionsColl.update(id, updates); }}
+            onDeleteSession={(id) => { void sessionsColl.remove(id); }}
+            onLinkSessionTask={(entry, task) => { if (uid) void incrementTaskTime(uid, task.id, entry.duration); }}
+            onUnlinkSessionTask={(entry) => { if (uid && entry.taskId) void incrementTaskTime(uid, entry.taskId, -entry.duration); }}
+            onSyncSessionTask={(taskId, updates) => onUpdate(taskId, updates)}
           />
         )}
       </AnimatePresence>

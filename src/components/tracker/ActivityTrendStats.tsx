@@ -113,7 +113,7 @@ export function ActivityTrendStats({ sessions, activity }: Props) {
         {stats.map((s, i) => (
           <div key={i} className={`flex items-center justify-between px-4 py-3.5 ${i > 0 ? 'border-t border-[#f2f2f2]' : ''}`}>
             <div>
-              <p className="text-[15px] font-semibold text-[#333] m-0">{s.label}</p>
+              <p className="text-[15px] text-[#333] m-0">{s.label}</p>
               {s.sub && <p className="text-[11px] text-[#999] m-0 mt-0.5">{s.sub}</p>}
             </div>
             <span className="text-[13px] font-normal text-[#999] tabular-nums shrink-0">{s.value}</span>
