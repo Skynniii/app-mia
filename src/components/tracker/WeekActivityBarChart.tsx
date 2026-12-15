@@ -125,7 +125,8 @@ export function WeekActivityBarChart({ sessions, activities, weekStart }: Props)
                       <div
                         key={`${row.dateKey}-${i}`}
                         style={{
-                          height: `${(seg.seconds / 3600 / scale.max) * 100}%`,
+                          // Porcentaje de la barra (ya escalada al eje), no del gráfico.
+                          height: `${(seg.seconds / row.total) * 100}%`,
                           background: seg.color,
                           borderTop: i > 0 ? '1.5px solid rgba(255,255,255,0.92)' : undefined,
                         }}

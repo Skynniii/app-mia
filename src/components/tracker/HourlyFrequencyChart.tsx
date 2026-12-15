@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { TimeSession } from '../../types';
 import { hexToRgba } from './trackerUtils';
+import { CardSectionTitle } from '../ui/CardSectionTitle';
 import { useSettings } from '../../context/SettingsContext';
 import { formatTimeParts } from '../../utils/timeFormat';
 
@@ -8,6 +9,8 @@ interface Props {
   /** Sesiones de la actividad (todas). */
   sessions: TimeSession[];
   color: string;
+  /** Una sola vista con todos los registros, sin selector de temporalidad. */
+  singleView?: boolean;
 }
 
 type Range = 'year' | 'semester' | 'quarter' | 'month';
@@ -24,7 +27,7 @@ const RANGES: { key: Range; label: string; months: number }[] = [
  * sesiones. La temporalidad por defecto es anual y las horas siguen el formato
  * (12 h / 24 h) elegido en la app.
  */
-export function HourlyFrequencyChart({ sessions, color }: Props) {
+export function HourlyFrequencyChart({ sessions, color, singleView = false }: Props) {
   const [range, setRange] = useState<Range>('year');
   const { settings } = useSettings();
 
@@ -36,10 +39,10 @@ export function HourlyFrequencyChart({ sessions, color }: Props) {
     const hours = new Array(24).fill(0) as number[];
     for (const s of sessions) {
       const d = new Date(s.startTime);
-      if (d >= start) hours[d.getHours()]++;
+      if (singleView || d >= start) hours[d.getHours()]++;
     }
     return hours;
-  }, [sessions, range]);
+  }, [sessions, range, singleView]);
 
   const total = counts.reduce((sum, n) => sum + n, 0);
   const max = Math.max(...counts, 1);
@@ -53,23 +56,26 @@ export function HourlyFrequencyChart({ sessions, color }: Props) {
   );
 
   return (
-    <div className="bg-white p-4 rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff]">
-      <p className="eyebrow m-0 mb-2">Frecuencia horaria</p>
+    <div className="bg-white rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff] overflow-hidden">
+      <CardSectionTitle>Frecuencia horaria</CardSectionTitle>
 
-      {/* Temporalidad */}
-      <div className="flex gap-1 bg-[#eeeaf6] rounded-full p-1 mb-3">
-        {RANGES.map((r) => (
-          <button
-            key={r.key}
-            onClick={() => setRange(r.key)}
-            className={`flex-1 py-1.5 rounded-full text-[11px] font-semibold border-none cursor-pointer transition-all ${
-              range === r.key ? 'bg-white text-[#333] shadow-[2px_2px_6px_#e0e0e0,-2px_-2px_6px_#ffffff]' : 'text-[#999] bg-transparent'
-            }`}
-          >
-            {r.label}
-          </button>
-        ))}
-      </div>
+      <div className="p-4">
+      {/* Temporalidad (en la vista única se muestran todos los registros) */}
+      {!singleView && (
+        <div className="flex gap-1 bg-[#eeeaf6] rounded-full p-1 mb-3">
+          {RANGES.map((r) => (
+            <button
+              key={r.key}
+              onClick={() => setRange(r.key)}
+              className={`flex-1 py-1.5 rounded-full text-[11px] font-semibold border-none cursor-pointer transition-all ${
+                range === r.key ? 'bg-white text-[#333] shadow-[2px_2px_6px_#e0e0e0,-2px_-2px_6px_#ffffff]' : 'text-[#999] bg-transparent'
+              }`}
+            >
+              {r.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {total > 0 ? (
         <>
@@ -101,6 +107,7 @@ export function HourlyFrequencyChart({ sessions, color }: Props) {
       ) : (
         <p className="text-[13px] text-[#999] text-center py-6 m-0">Sin registros en este periodo</p>
       )}
+      </div>
     </div>
   );
 }

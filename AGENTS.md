@@ -52,6 +52,12 @@ secrets. There are no `import.meta.env.*` reads anywhere in `src/`.
   - Etiquetas de sección ("Hoy", "Historial", "Actividades"…): clase `.eyebrow`
     de `src/index.css` (11px, 600, mayúsculas, `0.09em`). No repitas clases
     `text-[12px] font-bold uppercase tracking-wider` a mano.
+  - Subtítulos de tarjeta ("Métricas", "Progreso", "Consistencia", "Tiempo
+    total"…): `CardSectionTitle` (`src/components/ui/CardSectionTitle.tsx`), va
+    **dentro** de la tarjeta, 13px bold en mayúsculas y con la línea gris
+    `#f2f2f2` que lo separa del contenido (la misma de las filas). Admite un
+    `right` para el valor o las flechas. Entre tarjetas no se ponen separadores:
+    el `gap` basta.
   - Texto principal de filas y tarjetas: 15px `font-medium`
     `tracking-[-0.01em]`; texto secundario 13px; metadatos 12px.
   - Números destacados (tiempo total, día del calendario): 32px `font-bold`

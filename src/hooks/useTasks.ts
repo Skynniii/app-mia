@@ -4,21 +4,21 @@ import { useAuth } from '../context/AuthContext';
 import { useFirestoreCollection } from './useFirestoreCollection';
 import { todayKey } from './useTimeTracker';
 import { buildNextRepeatTask } from '../utils/repeatTask';
-import type { Task, TaskList, RepeatConfig, Activity } from '../types';
+import type { Task, TaskList, RepeatConfig, Activity, TaskLinkValue } from '../types';
 
 const PRINCIPAL_ID = 'principal';
 
+// Listas de una instalación nueva: Principal (ordenada por fecha y con su
+// "Hoy" vinculado a la lista Today) y Today.
 const SEED_LISTS: TaskList[] = [
-  { id: PRINCIPAL_ID, name: 'Principal', position: 0 },
-  { id: 'general', name: 'General', position: 1 },
-  { id: 'books', name: 'Books', position: 2 },
-  { id: 'movies', name: 'Movies', position: 3 },
+  { id: PRINCIPAL_ID, name: 'Principal', position: 0, sortMode: 'date', hoyListId: 'today' },
+  { id: 'today', name: 'Today', position: 1 },
 ];
 
 const SEED_TASKS: Task[] = [
-  { id: 't1', listId: 'general', title: 'Rutina de levantamiento de pesas', completed: false, isImportant: false, createdAt: new Date().toISOString(), subtasks: [] },
-  { id: 't2', listId: 'general', title: 'Avanzar en el reporte socioeconómico', completed: false, isImportant: false, createdAt: new Date().toISOString(), subtasks: [] },
-  { id: 't3', listId: 'general', title: 'Tomar 2 litros de agua', completed: false, isImportant: false, createdAt: new Date().toISOString(), subtasks: [] },
+  { id: 't1', listId: 'today', title: 'Rutina de levantamiento de pesas', completed: false, isImportant: false, createdAt: new Date().toISOString(), subtasks: [] },
+  { id: 't2', listId: 'today', title: 'Avanzar en el reporte socioeconómico', completed: false, isImportant: false, createdAt: new Date().toISOString(), subtasks: [] },
+  { id: 't3', listId: 'today', title: 'Tomar 2 litros de agua', completed: false, isImportant: false, createdAt: new Date().toISOString(), subtasks: [] },
 ];
 
 export interface ModalConfig {
@@ -61,7 +61,7 @@ export function useTasks() {
     const seedKey = `lumina-seeded:${uid}`;
     if (localStorage.getItem(seedKey)) return;
     localStorage.setItem(seedKey, '1');
-    SEED_LISTS.forEach((l) => listSet(l.id, { name: l.name, position: l.position }));
+    SEED_LISTS.forEach((l) => listSet(l.id, { name: l.name, position: l.position, sortMode: l.sortMode, hoyListId: l.hoyListId }));
     SEED_TASKS.forEach((t) => taskSet(t.id, {
       listId: t.listId, title: t.title, completed: t.completed, isImportant: t.isImportant, createdAt: t.createdAt, subtasks: t.subtasks,
     }));
@@ -164,7 +164,7 @@ export function useTasks() {
     });
   }, [tasksColl, closeModal]);
 
-  const addTaskWithData = useCallback((listId: string, data: { title: string; notes?: string; links?: string[]; scheduledDate?: string; scheduledTime?: string; dueDate?: string; isImportant?: boolean; repeat?: RepeatConfig; activityId?: string; linkedTaskId?: string; isActivityOnly?: boolean }) => {
+  const addTaskWithData = useCallback((listId: string, data: { title: string; notes?: string; links?: TaskLinkValue[]; scheduledDate?: string; scheduledTime?: string; dueDate?: string; isImportant?: boolean; repeat?: RepeatConfig; activityId?: string; linkedTaskId?: string; isActivityOnly?: boolean }) => {
     const trimmed = (data.title || '').trim();
     if (!trimmed && !data.isActivityOnly) return;
     // Referencia: crear solo un puntero ligero, sin copiar datos ni mover de lista
@@ -322,7 +322,7 @@ export function useTasks() {
   }, [lists.length, allTasks, listsColl, taskBatchSet]);
 
   return {
-    lists, tasks, loading: listsLoading || tasksLoading,
+    lists, tasks, allTasks, loading: listsLoading || tasksLoading,
     addList, deleteList, renameList, addTask, addTaskWithData,
     toggleTask, updateTask, updateList, reorderListTasks, addSeparator, deleteSeparators, deleteTask, deleteCompletedTasks,
     reorderLists, setListActivity, createActivityList,

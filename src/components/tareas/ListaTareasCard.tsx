@@ -146,6 +146,15 @@ export function ListaTareasCard({
     setDragOrder(v);
   }, []);
 
+  // El orden que se acaba de soltar se mantiene hasta que la lista guarda su
+  // `taskOrder`: si se soltara antes, la tarjeta volvería a su sitio y saltaría
+  // otra vez al llegar el cambio desde Firestore.
+  useEffect(() => {
+    if (!dragOrder || dragId) return;
+    const saved = dragOrder.length === baseIds.length && dragOrder.every((id, i) => id === baseIds[i]);
+    if (saved) setDragOrderBoth(null);
+  }, [baseIds, dragOrder, dragId, setDragOrderBoth]);
+
   /** Mueve la tarjeta arrastrada (transform, sin re-render) y recalcula su hueco. */
   const applyPointer = useCallback((clientY: number) => {
     const d = drag.current;
@@ -301,7 +310,7 @@ export function ListaTareasCard({
         if (ordered.length) onReorderListTasks(list.id, ordered);
       }
       setDragId(null);
-      setDragOrderBoth(null);
+      // El orden local se queda hasta que `taskOrder` llega guardado (ver efecto).
       // El clic que cierra el gesto ya se descartó; si no llega, no se queda pegado.
       window.setTimeout(() => { didDrag.current = false; }, 350);
     };
@@ -390,50 +399,7 @@ export function ListaTareasCard({
 
         {/* Lista de tareas activas */}
         <div className="flex flex-col px-3.5 pb-3 pt-2">
-          {reorderable ? (
-            <ul ref={ulRef} className="list-none m-0 p-0 flex flex-col mb-2 relative">
-              {orderedIds.map((id) =>
-                id === dragId ? (
-                  <div key={id} data-placeholder style={{ height: drag.current.height }} className="my-1 rounded-[16px]" />
-                ) : taskByIdRef.current[id]?.isSeparator ? (
-                  <SeparatorItem
-                    key={id}
-                    task={taskByIdRef.current[id]}
-                    reorderable
-                    dragId={dragId}
-                    onDragPointerDown={onItemPointerDown}
-                    onDragPointerEnd={onItemPointerEnd}
-                  />
-                ) : (
-                  <TareaItem
-                    key={id}
-                    task={taskByIdRef.current[id]}
-                    sortMode={sortMode}
-                    reorderable
-                    dragId={dragId}
-                    onDragPointerDown={onItemPointerDown}
-                    onDragPointerEnd={onItemPointerEnd}
-                    onToggle={onToggleTask}
-                    onUpdate={onUpdateTask}
-                    onExpand={onExpandGuarded}
-                    onStartActivity={onStartActivity}
-                    activityColor={actColor(taskByIdRef.current[id])}
-                    activityName={actName(taskByIdRef.current[id])}
-                  />
-                )
-              )}
-              {activeNonSep.length === 0 && !dragId && <p className="text-center text-[#a0a0a0] text-sm py-5 font-medium">Lista impecable. Sin pendientes.</p>}
-              {draggedTask && (
-                <div ref={overlayRef} style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 50, pointerEvents: 'none', willChange: 'transform' }}>
-                  {draggedTask.isSeparator ? (
-                    <SeparatorItem task={draggedTask} reorderable dragId={dragId} overlay onDragPointerDown={onItemPointerDown} onDragPointerEnd={onItemPointerEnd} />
-                  ) : (
-                    <TareaItem task={draggedTask} sortMode={sortMode} reorderable dragId={dragId} overlay onToggle={onToggleTask} onUpdate={onUpdateTask} onExpand={onExpandGuarded} onStartActivity={onStartActivity} activityColor={actColor(draggedTask)} activityName={actName(draggedTask)} />
-                  )}
-                </div>
-              )}
-            </ul>
-          ) : showGroups ? (
+          {showGroups ? (
             <ul ref={ulRef} className="list-none m-0 p-0 flex flex-col mb-2 relative">
               <AnimatePresence mode="popLayout">
                 {grouped}
@@ -450,24 +416,64 @@ export function ListaTareasCard({
                   const task = taskByIdRef.current[id];
                   if (!task) return null;
                   if (task.isSeparator) return <SeparatorItem task={task} />;
-                  return <TareaItem task={task} sortMode={sortMode} onToggle={onToggleTask} onUpdate={onUpdateTask} onExpand={onExpandGuarded} onStartActivity={onStartActivity} onDragPointerDown={onCardPointerDown} onDragPointerEnd={clearLongPress} activityColor={actColor(task)} activityName={actName(task)} />;
+                  return <TareaItem task={task} sortMode={sortMode} virtualized onToggle={onToggleTask} onUpdate={onUpdateTask} onExpand={onExpandGuarded} onStartActivity={onStartActivity} onDragPointerDown={onCardPointerDown} onDragPointerEnd={clearLongPress} activityColor={actColor(task)} activityName={actName(task)} />;
                 }}
               />
               {activeNonSep.length === 0 && <p className="text-center text-[#a0a0a0] text-sm py-5 font-medium">Lista impecable. Sin pendientes.</p>}
             </>
           ) : (
+            /* La misma lista sirve para los dos modos: al entrar en reordenar las
+               tarjetas no se vuelven a montar y su animación se ve. */
             <ul ref={ulRef} className="list-none m-0 p-0 flex flex-col mb-2 relative">
               <AnimatePresence mode="popLayout">
-                {orderedIds.map((id) => {
+                {orderedIds.map((id, index) => {
                   const task = taskByIdRef.current[id];
                   if (!task) return null;
-                  if (task.isSeparator) {
-                    return <SeparatorItem key={task.id} task={task} />;
+                  if (reorderable && id === dragId) {
+                    return <div key={id} data-placeholder style={{ height: drag.current.height }} className="my-1 rounded-[16px]" />;
                   }
-                  return <TareaItem key={task.id} task={task} sortMode={sortMode} onToggle={onToggleTask} onUpdate={onUpdateTask} onExpand={onExpandGuarded} onStartActivity={onStartActivity} onDragPointerDown={onCardPointerDown} onDragPointerEnd={clearLongPress} activityColor={actColor(task)} activityName={actName(task)} />;
+                  if (task.isSeparator) {
+                    return (
+                      <SeparatorItem
+                        key={id}
+                        task={task}
+                        reorderable={reorderable}
+                        dragId={dragId}
+                        onDragPointerDown={reorderable ? onItemPointerDown : undefined}
+                        onDragPointerEnd={reorderable ? onItemPointerEnd : undefined}
+                      />
+                    );
+                  }
+                  return (
+                    <TareaItem
+                      key={id}
+                      index={index}
+                      task={task}
+                      sortMode={sortMode}
+                      reorderable={reorderable}
+                      dragId={dragId}
+                      onDragPointerDown={reorderable ? onItemPointerDown : onCardPointerDown}
+                      onDragPointerEnd={reorderable ? onItemPointerEnd : clearLongPress}
+                      onToggle={onToggleTask}
+                      onUpdate={onUpdateTask}
+                      onExpand={onExpandGuarded}
+                      onStartActivity={onStartActivity}
+                      activityColor={actColor(task)}
+                      activityName={actName(task)}
+                    />
+                  );
                 })}
               </AnimatePresence>
-              {activeNonSep.length === 0 && <p className="text-center text-[#a0a0a0] text-sm py-5 font-medium">Lista impecable. Sin pendientes.</p>}
+              {activeNonSep.length === 0 && !dragId && <p className="text-center text-[#a0a0a0] text-sm py-5 font-medium">Lista impecable. Sin pendientes.</p>}
+              {reorderable && draggedTask && (
+                <div ref={overlayRef} style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 50, pointerEvents: 'none', willChange: 'transform' }}>
+                  {draggedTask.isSeparator ? (
+                    <SeparatorItem task={draggedTask} reorderable dragId={dragId} overlay onDragPointerDown={onItemPointerDown} onDragPointerEnd={onItemPointerEnd} />
+                  ) : (
+                    <TareaItem task={draggedTask} sortMode={sortMode} reorderable dragId={dragId} overlay onToggle={onToggleTask} onUpdate={onUpdateTask} onExpand={onExpandGuarded} onStartActivity={onStartActivity} activityColor={actColor(draggedTask)} activityName={actName(draggedTask)} />
+                  )}
+                </div>
+              )}
             </ul>
           )}
 

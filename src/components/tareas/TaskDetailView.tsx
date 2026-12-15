@@ -6,9 +6,9 @@ import { useKeyboardVisible } from '../../hooks/useKeyboardVisible';
 import { useSettings } from '../../context/SettingsContext';
 import { playCompleteSound } from '../../utils/sound';
 import { useAuth } from '../../context/AuthContext';
-import { useFirestoreCollection } from '../../hooks/useFirestoreCollection';
+import { useFirestoreCollection, incrementTaskTime } from '../../hooks/useFirestoreCollection';
 import { useActivities } from '../../hooks/useActivities';
-import { formatElapsed, dayLabel, isoToDateKey } from '../../hooks/useTimeTracker';
+import { formatElapsed } from '../../hooks/useTimeTracker';
 import { setPendingTimerTask } from '../../shared/pendingTimerTask';
 import { Sparkles } from './Sparkles';
 import { CalendarModal } from './CalendarModal';
@@ -17,8 +17,10 @@ import { screenTransition } from '../../utils/motion';
 import { formatClockDate } from '../../utils/timeFormat';
 import { DatePickerModal } from './DatePickerModal';
 import { ActivityPicker } from '../timer/ActivityPicker';
-import { LinkPreview, normalizeUrl } from './LinkPreview';
+import { TaskLinksSection } from './TaskLinksSection';
 import { TaskProgressChart } from './TaskProgressChart';
+import { TaskStatsScreen } from './TaskStatsScreen';
+import { repeatLabel } from '../../utils/repeatLabel';
 import { ActivityIcon } from '../ui/ActivityIcon';
 import { BackButton, DETAIL_HEADER_TOP } from '../ui/DetailScreen';
 
@@ -59,9 +61,8 @@ export function TaskDetailView({ task, lists, allTasks, onBack, onToggle, onUpda
   // En una tarea completada el progreso queda abierto: es parte de su resumen.
   const [progressExpanded, setProgressExpanded] = useState(() => task.completed);
   const [titleValue, setTitleValue] = useState(task.title);
-  const [linksExpanded, setLinksExpanded] = useState(false);
-  const [linkInput, setLinkInput] = useState('');
   const [showAdvanceModal, setShowAdvanceModal] = useState(false);
+  const [showStats, setShowStats] = useState(false);
 
   const taskActivity = activities.find((a) => {
     if (linkedTask?.activityId) return a.id === linkedTask.activityId;
@@ -96,12 +97,6 @@ export function TaskDetailView({ task, lists, allTasks, onBack, onToggle, onUpda
     syncToSessions(updates);
   };
   const totalTaskSeconds = displaySessions.reduce((sum, s) => sum + s.duration, 0);
-  const entriesByDate = displaySessions.reduce((acc, s) => {
-    const dk = isoToDateKey(s.startTime);
-    acc[dk] = (acc[dk] || 0) + s.duration;
-    return acc;
-  }, {} as Record<string, number>);
-  const sortedDates = Object.keys(entriesByDate).sort().reverse();
 
   const handleStartTimer = () => {
     if (isLinked && linkedTask) {
@@ -189,21 +184,6 @@ export function TaskDetailView({ task, lists, allTasks, onBack, onToggle, onUpda
     document.addEventListener('click', handler);
     return () => document.removeEventListener('click', handler);
   }, [showListMenu]);
-
-  const handleAddLink = () => {
-    const trimmed = linkInput.trim();
-    if (!trimmed) return;
-    const normalized = normalizeUrl(trimmed);
-    const currentLinks = task.links ?? [];
-    if (currentLinks.includes(normalized)) { setLinkInput(''); return; }
-    handleSyncedUpdate(task.id, { links: [...currentLinks, normalized] });
-    setLinkInput('');
-  };
-
-  const handleDeleteLink = (index: number) => {
-    const currentLinks = task.links ?? [];
-    handleSyncedUpdate(task.id, { links: currentLinks.filter((_, i) => i !== index) });
-  };
 
   const handleCreateAdvance = (listId: string) => {
     setShowAdvanceModal(false);
@@ -297,7 +277,6 @@ export function TaskDetailView({ task, lists, allTasks, onBack, onToggle, onUpda
         str += ` · ${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
       }
     }
-    if (task.repeat?.enabled) str += ' · 🔁';
     return str;
   };
 
@@ -417,7 +396,7 @@ export function TaskDetailView({ task, lists, allTasks, onBack, onToggle, onUpda
                     suppressContentEditableWarning
                     onInput={handleNotesInput}
                     onBeforeInput={limitBeforeInput}
-                    className="w-full min-h-[100px] pb-1 pt-1 outline-none text-[15px] text-[#444] leading-relaxed [&_h1]:text-[18px] [&_h1]:font-bold [&_h1]:my-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
+                    className="w-full min-h-[56px] pb-1 pt-1 outline-none text-[15px] text-[#444] leading-relaxed [&_h1]:text-[18px] [&_h1]:font-bold [&_h1]:my-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
                   />
                   <div className="flex justify-end pb-2">
                     <span className="text-[11px] tabular-nums text-[#b3b3bd] select-none">
@@ -430,47 +409,13 @@ export function TaskDetailView({ task, lists, allTasks, onBack, onToggle, onUpda
           </div>
         )}
 
-        {/* Links */}
+        {/* Links: con texto propio y reordenables */}
         {!isLinked && !task.isActivityOnly && ((!isCompleted) || (task.links?.length ?? 0) > 0) && (
-          <div className="border-b border-[#f0f0f5]">
-            <div onClick={() => setLinksExpanded(!linksExpanded)} className="flex items-center gap-3 py-3 cursor-pointer">
-              <span className={`transition-colors ${(task.links?.length ?? 0) > 0 ? 'text-[#7f70ff]' : 'text-[#a0a0a0]'}`}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="2" y1="12" x2="22" y2="12" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></svg>
-              </span>
-              <span className={`flex-1 text-[15px] ${(task.links?.length ?? 0) > 0 ? 'text-[#7f70ff] font-bold' : 'text-[#555]'}`}>
-                {(task.links?.length ?? 0) > 0 ? 'Links' : 'Añadir links'}
-              </span>
-              <motion.svg animate={{ rotate: linksExpanded ? 180 : 0 }} className="text-[#a0a0a0] w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></motion.svg>
-            </div>
-            {/* Previews siempre visibles */}
-            {(task.links?.length ?? 0) > 0 && (
-              <div className="pb-1 flex flex-col gap-2">
-                {(task.links ?? []).map((link, i) => (
-                  <LinkPreview key={i} url={link} onDelete={!isCompleted ? () => handleDeleteLink(i) : undefined} readOnly={isCompleted} />
-                ))}
-              </div>
-            )}
-            {/* Campo para añadir links (solo al expandir) */}
-            <AnimatePresence>
-              {linksExpanded && !isCompleted && (
-                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                  <div className="pb-3 flex items-center gap-2">
-                    <input
-                      type="url"
-                      value={linkInput}
-                      onChange={(e) => setLinkInput(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddLink(); } }}
-                      placeholder="Pegar URL..."
-                      className="flex-1 bg-[#f8f8fa] border border-[#e8e8ed] rounded-xl px-3 py-2 text-[14px] text-[#333] outline-none focus:border-[#7f70ff] transition-colors"
-                    />
-                    <button onClick={handleAddLink} disabled={!linkInput.trim()} className="w-9 h-9 flex items-center justify-center rounded-full bg-[#f0edff] text-[#7f70ff] hover:bg-[#7f70ff] hover:text-white transition-colors disabled:opacity-40 border-none cursor-pointer shrink-0">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
-                    </button>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
+          <TaskLinksSection
+            links={task.links ?? []}
+            editable={!isCompleted}
+            onChange={(links) => handleSyncedUpdate(task.id, { links: links.length ? links : undefined })}
+          />
         )}
 
         {/* Subtareas */}
@@ -549,7 +494,16 @@ export function TaskDetailView({ task, lists, allTasks, onBack, onToggle, onUpda
               <span className={`transition-colors ${task.scheduledDate ? 'text-[#7f70ff]' : 'text-[#a0a0a0]'}`}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
               </span>
-              <span className={`flex-1 text-[15px] ${typeof task.scheduledDate === 'string' && task.scheduledDate ? 'text-[#7f70ff] font-medium' : 'text-[#555]'}`}>{formatDate()}</span>
+              <span className={`flex-1 min-w-0 text-[15px] ${typeof task.scheduledDate === 'string' && task.scheduledDate ? 'text-[#7f70ff] font-medium' : 'text-[#555]'}`}>
+                <span className="block truncate">{formatDate()}</span>
+                {/* Una tarea que se repite sin fecha también lo dice, y cada cuánto. */}
+                {task.repeat?.enabled && (
+                  <span className="flex items-center gap-1 mt-0.5 text-[12px] text-[#7f70ff]">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><polyline points="17 1 21 5 17 9" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><polyline points="7 23 3 19 7 15" /><path d="M21 13v2a4 4 0 0 1-4 4H3" /></svg>
+                    <span className="truncate">{repeatLabel(task.repeat)}</span>
+                  </span>
+                )}
+              </span>
               {typeof task.scheduledDate === 'string' && task.scheduledDate && (
                 <button onClick={(e) => { e.stopPropagation(); onUpdate(task.id, { scheduledDate: undefined, scheduledTime: undefined, repeat: undefined }); }} className="w-6 h-6 flex items-center justify-center rounded-full hover:bg-[#fff5f5] transition-colors">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ff4d4d" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
@@ -594,6 +548,17 @@ export function TaskDetailView({ task, lists, allTasks, onBack, onToggle, onUpda
           </div>
         )}
 
+        {/* Actividad */}
+        {!isCompleted && !isLinked && !task.isActivityOnly && (
+          <div className="border-b border-[#f0f0f5]">
+            <button onClick={() => setActivityPickerOpen(true)} className="flex items-center gap-3 py-3 w-full bg-transparent border-none cursor-pointer">
+              <ActivityIcon icon={taskActivity?.icon} color={taskActivity?.color ?? '#a0a0a0'} size={20} className="shrink-0" />
+              <span className={`flex-1 text-left text-[15px] ${taskActivity ? 'text-[#333]' : 'text-[#555]'}`}>{taskActivity?.name ?? 'Seleccionar actividad'}</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ccc" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+            </button>
+          </div>
+        )}
+
         {/* Progreso - cuando hay tiempo añadido (pendiente o completada) */}
         {displaySessions.length > 0 && !task.isActivityOnly && !isLinked && (
           <div className="border-b border-[#f0f0f5]">
@@ -608,15 +573,8 @@ export function TaskDetailView({ task, lists, allTasks, onBack, onToggle, onUpda
             <AnimatePresence>
               {progressExpanded && (
                 <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                  <div className="pb-3 pl-[32px] flex flex-col gap-2.5">
-                    <div className="flex flex-col gap-1.5">
-                      {sortedDates.map((date) => (
-                        <div key={date} className="flex items-center justify-between">
-                          <span className="text-[12px] text-[#999] capitalize">{dayLabel(date)}</span>
-                          <span className="text-[12px] text-[#b0b0b0] tabular-nums shrink-0 ml-2">{formatElapsed(entriesByDate[date])}</span>
-                        </div>
-                      ))}
-                    </div>
+                  {/* Solo el gráfico, centrado en la pantalla */}
+                  <div className="pb-3">
                     <TaskProgressChart sessions={displaySessions} color={taskActivity?.color ?? '#7f70ff'} />
                   </div>
                 </motion.div>
@@ -625,13 +583,15 @@ export function TaskDetailView({ task, lists, allTasks, onBack, onToggle, onUpda
           </div>
         )}
 
-        {/* Actividad */}
-        {!isCompleted && !isLinked && !task.isActivityOnly && (
+        {/* Estadísticas de la tarea (solo con registros) */}
+        {displaySessions.length > 0 && !task.isActivityOnly && !isLinked && (
           <div className="border-b border-[#f0f0f5]">
-            <button onClick={() => setActivityPickerOpen(true)} className="flex items-center gap-3 py-3 w-full bg-transparent border-none cursor-pointer">
-              <ActivityIcon icon={taskActivity?.icon} color={taskActivity?.color ?? '#a0a0a0'} size={20} className="shrink-0" />
-              <span className={`flex-1 text-left text-[15px] ${taskActivity ? 'text-[#333]' : 'text-[#555]'}`}>{taskActivity?.name ?? 'Seleccionar actividad'}</span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ccc" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+            <button onClick={() => setShowStats(true)} className="flex items-center gap-3 py-3 w-full bg-transparent border-none cursor-pointer">
+              <span className="text-[#a0a0a0]">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="6" y1="20" x2="6" y2="12" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="18" y1="20" x2="18" y2="9" /></svg>
+              </span>
+              <span className="flex-1 text-left text-[15px] text-[#555]">Estadísticas</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ccc" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18l6-6-6-6" /></svg>
             </button>
           </div>
         )}
@@ -729,11 +689,33 @@ export function TaskDetailView({ task, lists, allTasks, onBack, onToggle, onUpda
         )}
       </AnimatePresence>
 
+      {/* Estadísticas de la tarea */}
+      <AnimatePresence>
+        {showStats && (
+          <TaskStatsScreen
+            key="task-stats"
+            task={task}
+            sessions={displaySessions}
+            activity={taskActivity}
+            color={taskActivity?.color ?? '#7f70ff'}
+            onBack={() => setShowStats(false)}
+            tasks={allTasks ?? []}
+            taskLists={lists}
+            onUpdateSession={(id, updates) => { void sessionsColl.update(id, updates); }}
+            onDeleteSession={(id) => { void sessionsColl.remove(id); }}
+            onLinkSessionTask={(entry, task) => { if (uid) void incrementTaskTime(uid, task.id, entry.duration); }}
+            onUnlinkSessionTask={(entry) => { if (uid && entry.taskId) void incrementTaskTime(uid, entry.taskId, -entry.duration); }}
+            onSyncSessionTask={(taskId, updates) => onUpdate(taskId, updates)}
+          />
+        )}
+      </AnimatePresence>
+
       {/* Modal centrado para crear avance */}
       <AnimatePresence>
         {showAdvanceModal && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/40 z-[1100] flex items-center justify-center" onClick={() => setShowAdvanceModal(false)}>
             <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }} className="bg-white rounded-2xl p-3 max-w-[300px] w-[calc(100%-40px)]" onClick={(e) => e.stopPropagation()}>
+              <p className="text-[15px] font-bold text-[#333] text-center m-0 pt-1 pb-2">Elegir la lista</p>
               <div className="flex flex-col gap-1 max-h-[300px] overflow-y-auto no-scrollbar">
                 {lists.map((list) => (
                   <button

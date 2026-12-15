@@ -1,13 +1,17 @@
 import { useMemo, useRef, useEffect } from 'react';
 import { getConsistencyData, hexToRgba } from './trackerUtils';
+import { CardSectionTitle } from '../ui/CardSectionTitle';
 import type { Activity, TimeSession } from '../../types';
 
 interface Props {
   sessions: TimeSession[];
   activity: Activity;
+  /** Días con registro y mejor racha: se muestran bajo la cuadrícula. */
+  activeDays?: number;
+  bestStreak?: number;
 }
 
-export function ConsistencyGraph({ sessions, activity }: Props) {
+export function ConsistencyGraph({ sessions, activity, activeDays, bestStreak }: Props) {
   const data = useMemo(() => getConsistencyData(sessions, activity.id), [sessions, activity.id]);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -55,45 +59,51 @@ export function ConsistencyGraph({ sessions, activity }: Props) {
   const gap = 3;
 
   return (
-    <div className="bg-white p-4 rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff]">
-      <div className="flex items-center justify-between mb-3">
-        <p className="eyebrow m-0">Consistencia</p>
-      </div>
+    <div className="bg-white rounded-[16px] shadow-[4px_4px_10px_#e6e6e6,-4px_-4px_10px_#ffffff] overflow-hidden">
+      <CardSectionTitle>Consistencia</CardSectionTitle>
 
-      <div ref={scrollRef} className="overflow-x-auto no-scrollbar">
-        <div className="inline-flex flex-col gap-1">
-          {/* Etiquetas de meses */}
-          <div className="flex gap-[3px] mb-0.5 relative h-[14px] min-w-fit">
-            {monthLabels.map((ml, i) => (
-              <span
-                key={i}
-                className="text-[9px] text-[#aaa] absolute whitespace-nowrap"
-                style={{ left: ml.weekIdx * (cellSize + gap) }}
-              >
-                {ml.label}
-              </span>
-            ))}
-          </div>
-          {/* Grid de semanas */}
-          <div className="flex gap-[3px] min-w-fit">
-            {weeks.map((week, wIdx) => (
-              <div key={wIdx} className="flex flex-col gap-[3px]">
-                {week.map((day, dIdx) => (
-                  <div
-                    key={dIdx}
-                    className="rounded-[3px]"
-                    style={{
-                      width: cellSize,
-                      height: cellSize,
-                      background: getColor(day),
-                    }}
-                    title={`${day.date}: ${day.total > 0 ? Math.round(day.total / 60) + 'm' : 'sin actividad'}`}
-                  />
-                ))}
-              </div>
-            ))}
+      <div className="p-4">
+        <div ref={scrollRef} className="overflow-x-auto no-scrollbar">
+          <div className="inline-flex flex-col gap-1">
+            {/* Etiquetas de meses */}
+            <div className="flex gap-[3px] mb-0.5 relative h-[14px] min-w-fit">
+              {monthLabels.map((ml, i) => (
+                <span
+                  key={i}
+                  className="text-[9px] text-[#aaa] absolute whitespace-nowrap"
+                  style={{ left: ml.weekIdx * (cellSize + gap) }}
+                >
+                  {ml.label}
+                </span>
+              ))}
+            </div>
+            {/* Grid de semanas */}
+            <div className="flex gap-[3px] min-w-fit">
+              {weeks.map((week, wIdx) => (
+                <div key={wIdx} className="flex flex-col gap-[3px]">
+                  {week.map((day, dIdx) => (
+                    <div
+                      key={dIdx}
+                      className="rounded-[3px]"
+                      style={{
+                        width: cellSize,
+                        height: cellSize,
+                        background: getColor(day),
+                      }}
+                      title={`${day.date}: ${day.total > 0 ? Math.round(day.total / 60) + 'm' : 'sin actividad'}`}
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
+
+        {(activeDays != null || bestStreak != null) && (
+          <p className="text-[12px] text-[#8b8b98] m-0 mt-3 text-center">
+            {activeDays ?? 0} {activeDays === 1 ? 'día activo' : 'días activos'} · Mejor racha: {bestStreak ?? 0} {bestStreak === 1 ? 'día' : 'días'}
+          </p>
+        )}
       </div>
     </div>
   );

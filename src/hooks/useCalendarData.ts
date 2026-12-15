@@ -4,6 +4,7 @@ import { useTasks } from './useTasks';
 import { useCalendarEvents, dateKey, timeToMinutes, MONTHS } from './useCalendarEvents';
 import { useFirestoreCollection } from './useFirestoreCollection';
 import { isoToDateKey, todayKey } from './useTimeTracker';
+import { futureRepeatDates, shiftDateKey } from '../utils/repeatTask';
 import { HOLIDAY_COLOR, setExternalHolidays } from '../utils/holidays';
 import type { Activity, CalendarEvent, Task, TaskList, TimeSession } from '../types';
 
@@ -180,7 +181,7 @@ export function useCalendarData() {
   const activitiesColl = useFirestoreCollection<Activity>(uid, 'activities');
   const eventsApi = useCalendarEvents();
 
-  const { tasks, lists, loading: tasksLoading } = taskApi;
+  const { tasks, allTasks, lists, loading: tasksLoading } = taskApi;
   const sessions = sessionsColl.items;
   const activities = activitiesColl.items;
   const events = eventsApi.events;
@@ -240,6 +241,52 @@ export function useCalendarData() {
       });
     }
 
+    // Tareas que se repiten: el calendario pinta todas sus fechas futuras,
+    // aunque la próxima ocurrencia siga oculta en la sección de Tasks (allí
+    // aparece el día anterior a su fecha).
+    const byId = new Map(allTasks.map((t) => [t.id, t]));
+    const rootOf = (t: Task): string => {
+      let cur = t;
+      for (let i = 0; i < 500 && cur.repeatOfId && byId.has(cur.repeatOfId); i += 1) {
+        cur = byId.get(cur.repeatOfId)!;
+      }
+      return cur.id;
+    };
+    const series = new Map<string, Task[]>();
+    for (const t of allTasks) {
+      if (!t.repeat?.enabled) continue;
+      const root = rootOf(t);
+      const arr = series.get(root);
+      if (arr) arr.push(t);
+      else series.set(root, [t]);
+    }
+    const todayStr = todayKey();
+    const horizon = shiftDateKey(todayStr, 365);
+    for (const [root, members] of series) {
+      // Manda la última ocurrencia de la serie: si ya está completada, la serie
+      // no tiene más fechas futuras.
+      const head = members.reduce((a, b) => ((b.scheduledDate ?? '') >= (a.scheduledDate ?? '') ? b : a));
+      if (head.completed) continue;
+      const activity = activityOf(head.activityId || listActivityId(head.listId));
+      const label = head.title?.trim() || activity?.name || 'Tarea';
+      const startMin = head.scheduledTime ? timeToMinutes(head.scheduledTime) : undefined;
+      const pushRepeat = (date: string) => {
+        out.push({
+          id: `r-${root}-${date}`, kind: 'pending', date, startMin,
+          endMin: startMin !== undefined ? startMin + 30 : undefined,
+          title: label, subtitle: listName(head.listId),
+          color: LAYER_META.pending.color, accent: activity?.color, task: head,
+        });
+      };
+      // Su propia fecha, si esa ocurrencia todavía no se ve en la lista.
+      if (head.scheduledDate && head.scheduledDate >= todayStr && !tasks.some((t) => t.id === head.id)) {
+        pushRepeat(head.scheduledDate);
+      }
+      for (const date of futureRepeatDates(head, horizon)) {
+        if (date >= todayStr) pushRepeat(date);
+      }
+    }
+
     for (const s of sessions) {
       const start = new Date(s.startTime);
       const startMin = start.getHours() * 60 + start.getMinutes();
@@ -288,7 +335,7 @@ export function useCalendarData() {
     }
 
     return out.sort(sortItems);
-  }, [tasks, lists, activities, sessions, events]);
+  }, [tasks, allTasks, lists, activities, sessions, events]);
 
   const itemsByDate = useMemo(() => {
     const map = new Map<string, CalendarItem[]>();
