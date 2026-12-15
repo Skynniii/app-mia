@@ -146,6 +146,15 @@ export function ListaTareasCard({
     setDragOrder(v);
   }, []);
 
+  // El orden que se acaba de soltar se mantiene hasta que la lista guarda su
+  // `taskOrder`: si se soltara antes, la tarjeta volvería a su sitio y saltaría
+  // otra vez al llegar el cambio desde Firestore.
+  useEffect(() => {
+    if (!dragOrder || dragId) return;
+    const saved = dragOrder.length === baseIds.length && dragOrder.every((id, i) => id === baseIds[i]);
+    if (saved) setDragOrderBoth(null);
+  }, [baseIds, dragOrder, dragId, setDragOrderBoth]);
+
   /** Mueve la tarjeta arrastrada (transform, sin re-render) y recalcula su hueco. */
   const applyPointer = useCallback((clientY: number) => {
     const d = drag.current;
@@ -301,7 +310,7 @@ export function ListaTareasCard({
         if (ordered.length) onReorderListTasks(list.id, ordered);
       }
       setDragId(null);
-      setDragOrderBoth(null);
+      // El orden local se queda hasta que `taskOrder` llega guardado (ver efecto).
       // El clic que cierra el gesto ya se descartó; si no llega, no se queda pegado.
       window.setTimeout(() => { didDrag.current = false; }, 350);
     };
@@ -450,7 +459,7 @@ export function ListaTareasCard({
                   const task = taskByIdRef.current[id];
                   if (!task) return null;
                   if (task.isSeparator) return <SeparatorItem task={task} />;
-                  return <TareaItem task={task} sortMode={sortMode} onToggle={onToggleTask} onUpdate={onUpdateTask} onExpand={onExpandGuarded} onStartActivity={onStartActivity} onDragPointerDown={onCardPointerDown} onDragPointerEnd={clearLongPress} activityColor={actColor(task)} activityName={actName(task)} />;
+                  return <TareaItem task={task} sortMode={sortMode} virtualized onToggle={onToggleTask} onUpdate={onUpdateTask} onExpand={onExpandGuarded} onStartActivity={onStartActivity} onDragPointerDown={onCardPointerDown} onDragPointerEnd={clearLongPress} activityColor={actColor(task)} activityName={actName(task)} />;
                 }}
               />
               {activeNonSep.length === 0 && <p className="text-center text-[#a0a0a0] text-sm py-5 font-medium">Lista impecable. Sin pendientes.</p>}

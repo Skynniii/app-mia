@@ -17,7 +17,7 @@ import { screenTransition } from '../../utils/motion';
 import { formatClockDate } from '../../utils/timeFormat';
 import { DatePickerModal } from './DatePickerModal';
 import { ActivityPicker } from '../timer/ActivityPicker';
-import { LinkPreview, normalizeUrl } from './LinkPreview';
+import { TaskLinksSection } from './TaskLinksSection';
 import { TaskProgressChart } from './TaskProgressChart';
 import { ActivityIcon } from '../ui/ActivityIcon';
 import { BackButton, DETAIL_HEADER_TOP } from '../ui/DetailScreen';
@@ -59,8 +59,6 @@ export function TaskDetailView({ task, lists, allTasks, onBack, onToggle, onUpda
   // En una tarea completada el progreso queda abierto: es parte de su resumen.
   const [progressExpanded, setProgressExpanded] = useState(() => task.completed);
   const [titleValue, setTitleValue] = useState(task.title);
-  const [linksExpanded, setLinksExpanded] = useState(false);
-  const [linkInput, setLinkInput] = useState('');
   const [showAdvanceModal, setShowAdvanceModal] = useState(false);
 
   const taskActivity = activities.find((a) => {
@@ -189,21 +187,6 @@ export function TaskDetailView({ task, lists, allTasks, onBack, onToggle, onUpda
     document.addEventListener('click', handler);
     return () => document.removeEventListener('click', handler);
   }, [showListMenu]);
-
-  const handleAddLink = () => {
-    const trimmed = linkInput.trim();
-    if (!trimmed) return;
-    const normalized = normalizeUrl(trimmed);
-    const currentLinks = task.links ?? [];
-    if (currentLinks.includes(normalized)) { setLinkInput(''); return; }
-    handleSyncedUpdate(task.id, { links: [...currentLinks, normalized] });
-    setLinkInput('');
-  };
-
-  const handleDeleteLink = (index: number) => {
-    const currentLinks = task.links ?? [];
-    handleSyncedUpdate(task.id, { links: currentLinks.filter((_, i) => i !== index) });
-  };
 
   const handleCreateAdvance = (listId: string) => {
     setShowAdvanceModal(false);
@@ -430,47 +413,13 @@ export function TaskDetailView({ task, lists, allTasks, onBack, onToggle, onUpda
           </div>
         )}
 
-        {/* Links */}
+        {/* Links: con texto propio y reordenables */}
         {!isLinked && !task.isActivityOnly && ((!isCompleted) || (task.links?.length ?? 0) > 0) && (
-          <div className="border-b border-[#f0f0f5]">
-            <div onClick={() => setLinksExpanded(!linksExpanded)} className="flex items-center gap-3 py-3 cursor-pointer">
-              <span className={`transition-colors ${(task.links?.length ?? 0) > 0 ? 'text-[#7f70ff]' : 'text-[#a0a0a0]'}`}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="2" y1="12" x2="22" y2="12" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></svg>
-              </span>
-              <span className={`flex-1 text-[15px] ${(task.links?.length ?? 0) > 0 ? 'text-[#7f70ff] font-bold' : 'text-[#555]'}`}>
-                {(task.links?.length ?? 0) > 0 ? 'Links' : 'Añadir links'}
-              </span>
-              <motion.svg animate={{ rotate: linksExpanded ? 180 : 0 }} className="text-[#a0a0a0] w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></motion.svg>
-            </div>
-            {/* Previews siempre visibles */}
-            {(task.links?.length ?? 0) > 0 && (
-              <div className="pb-1 flex flex-col gap-2">
-                {(task.links ?? []).map((link, i) => (
-                  <LinkPreview key={i} url={link} onDelete={!isCompleted ? () => handleDeleteLink(i) : undefined} readOnly={isCompleted} />
-                ))}
-              </div>
-            )}
-            {/* Campo para añadir links (solo al expandir) */}
-            <AnimatePresence>
-              {linksExpanded && !isCompleted && (
-                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                  <div className="pb-3 flex items-center gap-2">
-                    <input
-                      type="url"
-                      value={linkInput}
-                      onChange={(e) => setLinkInput(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddLink(); } }}
-                      placeholder="Pegar URL..."
-                      className="flex-1 bg-[#f8f8fa] border border-[#e8e8ed] rounded-xl px-3 py-2 text-[14px] text-[#333] outline-none focus:border-[#7f70ff] transition-colors"
-                    />
-                    <button onClick={handleAddLink} disabled={!linkInput.trim()} className="w-9 h-9 flex items-center justify-center rounded-full bg-[#f0edff] text-[#7f70ff] hover:bg-[#7f70ff] hover:text-white transition-colors disabled:opacity-40 border-none cursor-pointer shrink-0">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
-                    </button>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
+          <TaskLinksSection
+            links={task.links ?? []}
+            editable={!isCompleted}
+            onChange={(links) => handleSyncedUpdate(task.id, { links: links.length ? links : undefined })}
+          />
         )}
 
         {/* Subtareas */}

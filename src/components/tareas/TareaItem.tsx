@@ -31,6 +31,8 @@ interface Props {
   reorderable?: boolean;
   dragId?: string | null;
   overlay?: boolean;
+  /** Dentro de la lista virtualizada: sin animación de layout (el wrapper ya posiciona). */
+  virtualized?: boolean;
   listTag?: string;
   compact?: boolean;
   hideListTag?: boolean;
@@ -76,6 +78,7 @@ function arePropsEqual(prev: Props, next: Props): boolean {
     prev.sortMode === next.sortMode &&
     prev.reorderable === next.reorderable &&
     prev.dragId === next.dragId &&
+    prev.virtualized === next.virtualized &&
     prev.compact === next.compact &&
     prev.hideListTag === next.hideListTag &&
     prev.hideDueDate === next.hideDueDate &&
@@ -86,7 +89,7 @@ function arePropsEqual(prev: Props, next: Props): boolean {
   );
 }
 
-export const TareaItem = memo(forwardRef<HTMLLIElement, Props>(({ task, onToggle, onUpdate, onExpand, sortMode, reorderable, dragId, overlay, listTag, compact, hideListTag, hideDueDate, overdueDays, onDragPointerDown, onDragPointerEnd, activityColor, activityName, onStartActivity }: Props, ref) => {
+export const TareaItem = memo(forwardRef<HTMLLIElement, Props>(({ task, onToggle, onUpdate, onExpand, sortMode, reorderable, dragId, overlay, virtualized, listTag, compact, hideListTag, hideDueDate, overdueDays, onDragPointerDown, onDragPointerEnd, activityColor, activityName, onStartActivity }: Props, ref) => {
   const { settings } = useSettings();
   const { user } = useAuth();
   const cap = useDeviceCapability();
@@ -446,10 +449,10 @@ export const TareaItem = memo(forwardRef<HTMLLIElement, Props>(({ task, onToggle
   return (
     <motion.li
       ref={setLiRef}
-      layout={cap.enableLayout && !isDragged}
+      layout={cap.enableLayout && !isDragged && !virtualized ? 'position' : false}
       data-task={task.id}
-      animate={{ opacity: 1, y: 0, scale: isDragged ? 1.03 : 1 }}
-      exit={{ opacity: 0, x: -30, height: 0, marginBottom: 0, overflow: 'hidden' }}
+      animate={{ opacity: 1, x: 0, y: 0, scale: isDragged ? 1.03 : 1 }}
+      exit={{ opacity: 0, height: 0, marginBottom: 0, overflow: 'hidden' }}
       transition={{ duration: 0.3 * cap.durationScale, ease: 'easeInOut', layout: cap.spring }}
       onPointerDown={!reorderable && !isCompleted && onDragPointerDown ? (e) => onDragPointerDown?.(e, task.id) : undefined}
       onPointerUp={!reorderable && onDragPointerEnd ? () => onDragPointerEnd?.() : undefined}

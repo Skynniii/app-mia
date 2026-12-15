@@ -4,13 +4,14 @@ import { useBackHandler } from '../../hooks/useBackHandler';
 import { CalendarModal } from './CalendarModal';
 import { SourcePickerModal } from './SourcePickerModal';
 import { normalizeUrl } from './LinkPreview';
+import { linkDisplay } from '../../utils/taskLinks';
 import { ActivityPicker } from '../timer/ActivityPicker';
 import { ActivityIcon } from '../ui/ActivityIcon';
 import { useActivities } from '../../hooks/useActivities';
 import { useSettings } from '../../context/SettingsContext';
 import { clampNotes, limitBeforeInput, plainNotesLength, NOTES_MAX_LENGTH } from '../../utils/notesLimit';
 import { formatHHMM } from '../../utils/timeFormat';
-import type { RepeatConfig, TaskList, Activity, Task } from '../../types';
+import type { RepeatConfig, TaskList, Activity, Task, TaskLinkValue } from '../../types';
 
 interface Props {
   isOpen: boolean;
@@ -21,7 +22,7 @@ interface Props {
   /** Fecha preseleccionada (usada al crear una tarea desde el calendario). */
   initialDate?: string;
   onClose: () => void;
-  onCreate: (data: { title: string; notes?: string; scheduledDate?: string; scheduledTime?: string; dueDate?: string; isImportant?: boolean; repeat?: RepeatConfig; activityId?: string; linkedTaskId?: string; isActivityOnly?: boolean; links?: string[] }, listId: string) => void;
+  onCreate: (data: { title: string; notes?: string; scheduledDate?: string; scheduledTime?: string; dueDate?: string; isImportant?: boolean; repeat?: RepeatConfig; activityId?: string; linkedTaskId?: string; isActivityOnly?: boolean; links?: TaskLinkValue[] }, listId: string) => void;
 }
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -60,9 +61,11 @@ export function NuevaTareaModal({ isOpen, defaultListId, availableLists, allList
   // Solo cuando el usuario la elige explícitamente (flecha o ícono) se crea una
   // tarea-actividad, es decir, un ítem de actividad sin título.
   const [activityOnly, setActivityOnly] = useState(false);
-  const [links, setLinks] = useState<string[]>([]);
+  const [links, setLinks] = useState<TaskLinkValue[]>([]);
   const [linkInput, setLinkInput] = useState('');
+  const [linkLabelInput, setLinkLabelInput] = useState('');
   const [linksOpen, setLinksOpen] = useState(false);
+  const linkRef = useRef<HTMLInputElement>(null);
   const [showSourcePicker, setShowSourcePicker] = useState(false);
   const [activityPickerOpen, setActivityPickerOpen] = useState(false);
   const notesRef = useRef<HTMLDivElement>(null);
@@ -77,7 +80,7 @@ export function NuevaTareaModal({ isOpen, defaultListId, availableLists, allList
   useEffect(() => {
     if (isOpen) {
       setTitle(''); setNotesHtml(''); setNotesOpen(false); setFocusTitleAfterNotes(false);
-      setLinks([]); setLinkInput(''); setLinksOpen(false);
+      setLinks([]); setLinkInput(''); setLinkLabelInput(''); setLinksOpen(false);
       setScheduledDate(initialDate); setScheduledTime(undefined); setDueDate(undefined); setRepeat(undefined);
       setImportant(false); setShowPicker(false);
       setTargetListId(defaultListId);
@@ -172,12 +175,22 @@ export function NuevaTareaModal({ isOpen, defaultListId, availableLists, allList
     setNotesOpen(false);
   };
 
+  // Abrir los links enfoca la URL en el mismo frame: el teclado sigue abierto y
+  // no hay que tocar el cuadro para escribir.
+  useLayoutEffect(() => {
+    if (linksOpen) linkRef.current?.focus({ preventScroll: true });
+  }, [linksOpen]);
+
   const handleAddLink = () => {
     const trimmed = linkInput.trim();
     if (!trimmed) return;
     const normalized = normalizeUrl(trimmed);
-    setLinks((prev) => (prev.includes(normalized) ? prev : [...prev, normalized]));
+    const label = linkLabelInput.trim();
+    setLinks((prev) => (prev.some((l) => l.url === normalized)
+      ? prev
+      : [...prev, label ? { url: normalized, label } : { url: normalized }]));
     setLinkInput('');
+    setLinkLabelInput('');
   };
 
   const handleRemoveLink = (index: number) => {
@@ -186,7 +199,6 @@ export function NuevaTareaModal({ isOpen, defaultListId, availableLists, allList
 
   const handleToggleLinks = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!linksOpen) closeKeyboard();
     setLinksOpen((v) => !v);
   };
 
@@ -337,20 +349,18 @@ export function NuevaTareaModal({ isOpen, defaultListId, availableLists, allList
                 </motion.div>
               )}
 
-              {/* Links de la tarea */}
+              {/* Links de la tarea: aparece en el mismo frame que el toque, sin
+                  animación de altura, y el foco pasa a la URL sin cerrar el teclado. */}
               {linksOpen && (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: 'auto', opacity: 1 }}
-                  transition={{ duration: 0.16, ease: 'easeOut' }}
-                  className="overflow-hidden mb-2"
+                <div
+                  className="mb-2"
                   onClick={(e) => e.stopPropagation()}
                 >
                   {links.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 mb-2">
                       {links.map((link, i) => (
-                        <span key={link} className="inline-flex items-center gap-1 max-w-full bg-[#f0edff] text-[#6b5cdb] text-[12px] font-medium pl-2.5 pr-1 py-1 rounded-full">
-                          <span className="truncate max-w-[180px]">{link.replace(/^https?:\/\//, '')}</span>
+                        <span key={link.url} className="inline-flex items-center gap-1 max-w-full bg-[#f0edff] text-[#6b5cdb] text-[12px] font-medium pl-2.5 pr-1 py-1 rounded-full">
+                          <span className="truncate max-w-[180px]">{linkDisplay(link)}</span>
                           <button
                             type="button"
                             onClick={() => handleRemoveLink(i)}
@@ -363,25 +373,36 @@ export function NuevaTareaModal({ isOpen, defaultListId, availableLists, allList
                       ))}
                     </div>
                   )}
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-col gap-2">
                     <input
+                      ref={linkRef}
                       type="url"
                       value={linkInput}
                       onChange={(e) => setLinkInput(e.target.value)}
                       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddLink(); } }}
                       placeholder="Pegar URL..."
-                      className="flex-1 bg-[#fafafc] border border-[#e4e4ed] rounded-xl px-3 py-2.5 text-[14px] text-[#333] outline-none focus:border-[#7f70ff] transition-colors"
+                      className="w-full bg-[#fafafc] border border-[#e4e4ed] rounded-xl px-3 py-2.5 text-[14px] text-[#333] outline-none focus:border-[#7f70ff] transition-colors"
                     />
-                    <button
-                      type="button"
-                      onClick={handleAddLink}
-                      disabled={!linkInput.trim()}
-                      className="flex-none px-3 py-2.5 rounded-xl bg-[#f0edff] text-[#7f70ff] text-[13px] font-semibold border-none cursor-pointer disabled:opacity-40"
-                    >
-                      Añadir
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={linkLabelInput}
+                        onChange={(e) => setLinkLabelInput(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddLink(); } }}
+                        placeholder="Texto del link (opcional)"
+                        className="flex-1 min-w-0 bg-[#fafafc] border border-[#e4e4ed] rounded-xl px-3 py-2.5 text-[14px] text-[#333] outline-none focus:border-[#7f70ff] transition-colors"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddLink}
+                        disabled={!linkInput.trim()}
+                        className="flex-none px-3 py-2.5 rounded-xl bg-[#f0edff] text-[#7f70ff] text-[13px] font-semibold border-none cursor-pointer disabled:opacity-40"
+                      >
+                        Añadir
+                      </button>
+                    </div>
                   </div>
-                </motion.div>
+                </div>
               )}
 
               <div className="flex gap-3 mt-2">

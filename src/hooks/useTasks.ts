@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useFirestoreCollection } from './useFirestoreCollection';
 import { todayKey } from './useTimeTracker';
 import { buildNextRepeatTask } from '../utils/repeatTask';
-import type { Task, TaskList, RepeatConfig, Activity } from '../types';
+import type { Task, TaskList, RepeatConfig, Activity, TaskLinkValue } from '../types';
 
 const PRINCIPAL_ID = 'principal';
 
@@ -164,7 +164,7 @@ export function useTasks() {
     });
   }, [tasksColl, closeModal]);
 
-  const addTaskWithData = useCallback((listId: string, data: { title: string; notes?: string; links?: string[]; scheduledDate?: string; scheduledTime?: string; dueDate?: string; isImportant?: boolean; repeat?: RepeatConfig; activityId?: string; linkedTaskId?: string; isActivityOnly?: boolean }) => {
+  const addTaskWithData = useCallback((listId: string, data: { title: string; notes?: string; links?: TaskLinkValue[]; scheduledDate?: string; scheduledTime?: string; dueDate?: string; isImportant?: boolean; repeat?: RepeatConfig; activityId?: string; linkedTaskId?: string; isActivityOnly?: boolean }) => {
     const trimmed = (data.title || '').trim();
     if (!trimmed && !data.isActivityOnly) return;
     // Referencia: crear solo un puntero ligero, sin copiar datos ni mover de lista

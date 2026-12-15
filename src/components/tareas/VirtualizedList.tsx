@@ -30,18 +30,25 @@ export function VirtualizedList<T>({
   // Measure the offset of the list container from the top of the scroll
   // content.  The virtualizer needs this to correctly determine which items
   // are visible when the list is not at the very top of the scroll element.
+  const measure = () => {
+    const sc = scrollRef.current;
+    const el = containerRef.current;
+    if (!sc || !el) return;
+    const next = el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
+    setScrollMargin((prev) => (Math.abs(prev - next) > 0.5 ? next : prev));
+  };
+
   useLayoutEffect(() => {
-    const measure = () => {
-      const sc = scrollRef.current;
-      const el = containerRef.current;
-      if (!sc || !el) return;
-      setScrollMargin(el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop);
-    };
     measure();
     const ro = new ResizeObserver(measure);
     if (scrollRef.current) ro.observe(scrollRef.current);
     return () => ro.disconnect();
-  }, [scrollRef]);
+  }, [scrollRef]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // El desfase cambia si la cabecera de la tarjeta crece o encoge (título de dos
+  // líneas, sección de completadas…): se recalcula en cada render y las filas no
+  // se montan encima de lo que va debajo.
+  useLayoutEffect(() => { measure(); }); // eslint-disable-line react-hooks/exhaustive-deps
 
   const virtualizer = useVirtualizer({
     count: items.length,

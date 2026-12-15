@@ -46,7 +46,13 @@ export interface Task {
   isSeparator?: boolean;
   linkedTaskId?: string;            // ID de la tarea original a la que esta tarea hace referencia (avance)
   isActivityOnly?: boolean;         // ítem de actividad pura (sin título, muestra la actividad en la lista)
-  links?: string[];                 // URLs asociadas a la tarea
+  links?: TaskLinkValue[];          // URLs (o links con texto) asociados a la tarea
+}
+
+/** Link de una tarea: solo la URL, o la URL con el texto que se le puso. */
+export interface TaskLinkValue {
+  url: string;
+  label?: string;
 }
 
 export interface TaskList {
